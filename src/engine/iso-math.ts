@@ -1,0 +1,142 @@
+import type { LinkDef, NodeDef, PhoneOrientation, PortName } from './types';
+
+export const STAGE_W = 960;
+export const STAGE_H = 490;
+export const STAGE_VIEWBOX = '0 -28 960 526';
+export const ISO_U = 38;
+export const ISO_FS = 11.5;
+
+export type Pt = [number, number];
+
+export function esc(s: string): string {
+  return String(s).replace(/[&<>"']/g, (c) => {
+    const map: Record<string, string> = {
+      '&': '&amp;',
+      '<': '&lt;',
+      '>': '&gt;',
+      '"': '&quot;',
+      "'": '&#39;',
+    };
+    return map[c] ?? c;
+  });
+}
+
+export function clamp(v: number, min: number, max: number): number {
+  return Math.max(min, Math.min(max, v));
+}
+
+export function fmtPt(x: number, y: number): string {
+  return `${x.toFixed(1)},${y.toFixed(1)}`;
+}
+
+export function poly(pts: Pt[], cls: string): string {
+  return `<polygon class="${cls}" points="${pts.map((p) => fmtPt(p[0], p[1])).join(' ')}"/>`;
+}
+
+export function dims(n: NodeDef): [number, number, number] {
+  if (n.kind === 'slab') return [n.a ?? 1, n.b ?? 1, 0.24];
+  if (n.kind === 'obj') return [0.34, 0.34, 0.66];
+  return [n.a ?? 0.6, n.b ?? 0.6, n.h ?? 0.8];
+}
+
+export function phoneDims(orient: PhoneOrientation) {
+  return orient === 'p'
+    ? { wp: 1.75, hp: 3.25, PW: 100, PH: 184 }
+    : { wp: 3.25, hp: 1.75, PW: 184, PH: 100 };
+}
+
+export function anchor(
+  nodes: Record<string, NodeDef>,
+  id: string,
+  orient: PhoneOrientation,
+): Pt {
+  const n = nodes[id];
+  if (n.on) {
+    const parent = anchor(nodes, n.on, orient);
+    const off = n.off ?? [0, 0];
+    return [
+      parent[0] + (off[0] - off[1]) * ISO_U,
+      parent[1] + ((off[0] + off[1]) * ISO_U) / 2 - 0.24 * ISO_U,
+    ];
+  }
+  const at = n.at ?? [0.5, 0.5];
+  const shiftX = n.kind === 'phone' && orient !== 'p' ? 0.85 * ISO_U : 0;
+  const shiftY = n.kind === 'phone' && orient !== 'p' ? 0.6 * ISO_U : 0;
+  return [at[0] * STAGE_W - shiftX, at[1] * STAGE_H - shiftY];
+}
+
+export function depth(
+  nodes: Record<string, NodeDef>,
+  id: string,
+  orient: PhoneOrientation,
+): number {
+  const n = nodes[id];
+  return n.on
+    ? depth(nodes, n.on, orient) + 1000 + anchor(nodes, id, orient)[1]
+    : anchor(nodes, id, orient)[1];
+}
+
+export function boxGeometry(a: number, b: number, h: number) {
+  const z = h * ISO_U;
+  const Nn: Pt = [(-a + b) * ISO_U, ((-a - b) * ISO_U) / 2];
+  const E: Pt = [(a + b) * ISO_U, ((a - b) * ISO_U) / 2];
+  const Sv: Pt = [(a - b) * ISO_U, ((a + b) * ISO_U) / 2];
+  const Wv: Pt = [(-a - b) * ISO_U, ((b - a) * ISO_U) / 2];
+  const up = (p: Pt): Pt => [p[0], p[1] - z];
+
+  return {
+    top: [up(Nn), up(E), up(Sv), up(Wv)] as Pt[],
+    left: [up(Wv), up(Sv), Sv, Wv] as Pt[],
+    right: [up(Sv), up(E), E, Sv] as Pt[],
+    S: Sv,
+    W: Wv,
+    E,
+    z,
+  };
+}
+
+export function port(
+  nodes: Record<string, NodeDef>,
+  id: string,
+  p: PortName,
+  orient: PhoneOrientation,
+): Pt {
+  const n = nodes[id];
+  const A = anchor(nodes, id, orient);
+  if (n.kind === 'phone') {
+    const d = phoneDims(orient);
+    if (p === 'edge') {
+      return [
+        A[0] - (d.wp / 2) * ISO_U,
+        A[1] - (d.wp / 4) * ISO_U - d.hp * ISO_U * 0.6,
+      ];
+    }
+    return [A[0], A[1] - (d.hp * ISO_U) / 2];
+  }
+  const [a0, b0, h0] = dims(n);
+  const a = a0 * ISO_U;
+  const b = b0 * ISO_U;
+  const h = h0 * ISO_U;
+  if (p === 'top') return [A[0], A[1] - h];
+  if (p === 'front') return [A[0] + (a - b), A[1] + (a + b) / 2 - h / 2];
+  if (p === 'left') return [A[0] - b, A[1] + b / 2 - h / 2];
+  if (p === 'right') return [A[0] + a, A[1] + a / 2 - h / 2];
+  return A;
+}
+
+export function pill(text: string, x: number, y: number, cls = ''): string {
+  const w = text.length * ISO_FS * 0.62 + 16;
+  const h = ISO_FS + 10;
+  return `<g class="pl ${cls}" transform="translate(${x.toFixed(1)},${y.toFixed(1)})"><rect x="${(-w / 2).toFixed(1)}" y="${(-h / 2).toFixed(1)}" width="${w.toFixed(1)}" height="${h.toFixed(1)}" rx="${(h / 2).toFixed(1)}"/><text y=".5" style="font-size:${ISO_FS}px">${esc(text)}</text></g>`;
+}
+
+export function linkPath(
+  nodes: Record<string, NodeDef>,
+  link: LinkDef,
+  orient: PhoneOrientation,
+): string {
+  const A = port(nodes, link.a, link.ap, orient);
+  const B = port(nodes, link.b, link.bp, orient);
+  const C: Pt = [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2 + link.bend * 2];
+  return `M${fmtPt(A[0], A[1])} Q${fmtPt(C[0], C[1])} ${fmtPt(B[0], B[1])}`;
+}
