@@ -23,6 +23,7 @@ import type {
   PhoneOrientation,
   PhoneScreen,
   SequenceItem,
+  StepSpec,
 } from './types';
 
 const NS = 'http://www.w3.org/2000/svg';
@@ -48,28 +49,31 @@ function formatTs(ms: number): string {
   return `${hh}:${mm}:${ss}.${mmm}`;
 }
 
-function getLifeFlows(stateId: string): FlowDef[] {
-  if (stateId === 'resumed') {
+function getDefaultFlows(step: StepSpec, stateId: string): FlowDef[] {
+  if (step.flows) return step.flows;
+  if (step.layout === 'int') {
     return [
-      { linkId: 'io', cls: 'in', rate: 1.1, speed: 64 },
-      { linkId: 'io', rev: true, cls: 'fr', rate: 1.65, speed: 82 },
+      { linkId: 'vs', cls: 'fr', rate: 0.85, speed: 72 },
+      { linkId: 'inp', cls: 'in', rate: 0.55, speed: 72 },
     ];
   }
-  if (stateId === 'started') {
-    return [{ linkId: 'io', rev: true, cls: 'fr', rate: 1.65, speed: 82 }];
+  if (step.layout === 'life') {
+    if (stateId === 'resumed') {
+      return [
+        { linkId: 'io', cls: 'in', rate: 1.1, speed: 64 },
+        { linkId: 'io', rev: true, cls: 'fr', rate: 1.65, speed: 82 },
+      ];
+    }
+    if (stateId === 'started') {
+      return [{ linkId: 'io', rev: true, cls: 'fr', rate: 1.65, speed: 82 }];
+    }
   }
   return [];
 }
 
-function getIntFlows(): FlowDef[] {
-  return [
-    { linkId: 'vs', cls: 'fr', rate: 0.85, speed: 72 },
-    { linkId: 'inp', cls: 'in', rate: 0.55, speed: 72 },
-  ];
-}
-
 function buildLifeHud(lesson: LessonSpec, stateId: string): HudMetric[] {
-  const st = lesson.states[stateId] ?? lesson.states.init;
+  const st = lesson.states[stateId] ?? Object.values(lesson.states)[0];
+  if (!st) return [];
   const good = (v: 'Yes' | 'No') => (v === 'Yes' ? 'var(--mint-d)' : 'var(--rose-d)');
   const procColor: Record<string, string> = {
     Foreground: 'var(--mint-d)',
@@ -109,8 +113,10 @@ function buildIntHud(vals: [string, string, string, string]): HudMetric[] {
   ];
 }
 
-function getLegend(layout: 'life' | 'int'): LegendItem[] {
-  if (layout === 'int') {
+function resolveLegend(lesson: LessonSpec, step: StepSpec): LegendItem[] {
+  if (step.legend) return step.legend;
+  if (lesson.legend) return lesson.legend;
+  if (step.layout === 'int') {
     return [
       { kind: 'dot', color: 'var(--mint-d)', label: 'vsync signal' },
       { kind: 'dot', color: 'var(--peach-d)', label: 'input event' },
@@ -182,16 +188,18 @@ export function StageCanvas({
     onStepSequenceComplete,
   };
 
-  const step = lesson.steps[stepIndex];
+  const step = lesson.steps[stepIndex] ?? lesson.steps[0];
   const [hud, setHud] = useState<HudMetric[]>(() =>
-    step.layout === 'int'
-      ? buildIntHud(['system_server', 'Waiting', 'Idle', 'INITIALIZED'])
-      : buildLifeHud(lesson, step.initialState),
+    step.initialHud
+      ? step.initialHud
+      : step.layout === 'int'
+        ? buildIntHud(['system_server', 'Waiting', 'Idle', 'INITIALIZED'])
+        : buildLifeHud(lesson, step.initialState),
   );
   const [tip, setTip] = useState<[string, string] | null>(null);
-  const legend = useMemo(() => getLegend(step.layout), [step.layout]);
+  const legend = useMemo(() => resolveLegend(lesson, step), [lesson, step]);
 
-  // Mount SVG layers and rAF clock once
+  // Mount SVG layers and rAF clock per lesson
   useEffect(() => {
     const svg = svgRef.current;
     if (!svg) return;
@@ -267,7 +275,6 @@ export function StageCanvas({
     if (clockRef.current) clockRef.current.speed = speed;
   }, [speed]);
 
-  // Synchronize scene and play sequence when stepIndex or replayNonce changes
   useEffect(() => {
     const clock = clockRef.current;
     const gN = gNRef.current;
@@ -278,7 +285,7 @@ export function StageCanvas({
     const animateEntrance = hasMountedRef.current && !reduced;
     hasMountedRef.current = true;
 
-    const st = lesson.steps[stepIndex];
+    const st = lesson.steps[stepIndex] ?? lesson.steps[0];
     const NE = nodeElsRef.current;
     const LE = linkElsRef.current;
 
@@ -295,23 +302,29 @@ export function StageCanvas({
       'Idle',
       'INITIALIZED',
     ];
+    let customHud: HudMetric[] | null = st.initialHud ? [...st.initialHud] : null;
+    let activeFlows: FlowDef[] | null = st.flows ? [...st.flows] : null;
+
+    const isHighlightedBlock = (id: string) => {
+      if (st.highlightNodes?.includes(id)) return true;
+      if (st.id === 'recap' && st.layout === 'life') {
+        return ['init', 'created', 'started', 'resumed'].includes(id);
+      }
+      return id === curState;
+    };
 
     const updateMemClasses = (id: string, el: SVGGElement) => {
       const def = lesson.nodes[id];
+      if (!def) return;
       if (def.memKey) {
         const status = (mem[def.memKey.key] ?? ['', 'none'])[1];
-        el.classList.toggle('hid', status === 'none');
+        if (def.kind === 'obj') el.classList.toggle('hid', status === 'none');
         el.classList.toggle('gone', status === 'lost');
-      }
-      if (id === 'app') {
+      } else if (id === 'app') {
         el.classList.toggle('gone', Boolean(mem.pid && mem.pid[1] === 'lost'));
       }
       if (def.kind === 'block') {
-        el.classList.toggle(
-          'on',
-          id === curState ||
-            (st.id === 'recap' && ['init', 'created', 'started', 'resumed'].includes(id)),
-        );
+        el.classList.toggle('on', isHighlightedBlock(id));
       }
     };
 
@@ -339,7 +352,6 @@ export function StageCanvas({
       }
     };
 
-    // Sync nodes
     const wantNodes = new Set(st.nodes);
     let exits = 0;
     for (const [id, el] of [...NE.entries()]) {
@@ -382,7 +394,6 @@ export function StageCanvas({
       }
     }
 
-    // Sync links (immediately hide outgoing pills to prevent transient overlap)
     const wantLinks = new Set(st.links);
     for (const [id, o] of [...LE.entries()]) {
       if (!wantLinks.has(id)) {
@@ -443,26 +454,23 @@ export function StageCanvas({
     }
 
     const applyHud = () => {
-      if (st.layout === 'int') setHud(buildIntHud(intHudVals));
+      if (customHud) setHud(customHud);
+      else if (st.layout === 'int') setHud(buildIntHud(intHudVals));
       else setHud(buildLifeHud(lesson, curState));
     };
 
     const applyFlows = () => {
-      clock.setFlows(st.layout === 'life' ? getLifeFlows(curState) : getIntFlows());
+      clock.setFlows(activeFlows ?? getDefaultFlows(st, curState));
     };
 
     const setState = (nextState: string) => {
       curState = nextState;
       for (const [id, el] of NE.entries()) {
         if (lesson.nodes[id]?.kind === 'block') {
-          el.classList.toggle(
-            'on',
-            id === nextState ||
-              (st.id === 'recap' && ['init', 'created', 'started', 'resumed'].includes(id)),
-          );
+          el.classList.toggle('on', isHighlightedBlock(id));
         }
       }
-      if (st.layout === 'int') {
+      if (st.layout === 'int' && !customHud) {
         intHudVals = [
           intHudVals[0],
           intHudVals[1],
@@ -478,16 +486,19 @@ export function StageCanvas({
       for (const [k2, v2] of Object.entries(patch)) {
         if (v2) mem[k2] = v2;
       }
-      for (const id of ['oAct', 'oVm', 'oBun', 'app']) {
-        const el = NE.get(id);
-        if (!el) continue;
-        drawNode(id);
-        const mk = lesson.nodes[id]?.memKey?.key;
-        if (mk && patch[mk]?.[1] === 'new') {
-          el.classList.remove('pop');
-          void el.getBBox();
-          el.classList.add('pop');
-          setTimeout(() => el.classList.remove('pop'), 600);
+      for (const [id, el] of NE.entries()) {
+        const def = lesson.nodes[id];
+        if (!def) continue;
+        const mk = def.memKey?.key;
+        const matchesApp = id === 'app' && Boolean(patch.pid);
+        if ((mk && patch[mk]) || matchesApp) {
+          drawNode(id);
+          if (mk && patch[mk]?.[1] === 'new') {
+            el.classList.remove('pop');
+            void el.getBBox();
+            el.classList.add('pop');
+            setTimeout(() => el.classList.remove('pop'), 600);
+          }
         }
       }
     };
@@ -497,7 +508,7 @@ export function StageCanvas({
       if (nextOrient) orient = nextOrient;
       if (NE.has('phone')) {
         drawNode('phone');
-        drawLink('io');
+        if (LE.has('io')) drawLink('io');
       }
     };
 
@@ -510,6 +521,7 @@ export function StageCanvas({
 
     const t0 = clock.time;
     let nLog = 0;
+    const defaultTag = lesson.defaultLogTag ?? 'MainActivity';
     const emitLog = (
       kind: LogEntry['kind'],
       tag: string | undefined,
@@ -531,9 +543,17 @@ export function StageCanvas({
     const runItem = async (it: SequenceItem) => {
       if (it.waitMs) await clock.sleep(it.waitMs);
       if (myRun !== runIdRef.current) return;
+      if (it.hud) {
+        customHud = [...it.hud];
+        applyHud();
+      }
       if (it.intHud) {
         intHudVals = [...it.intHud];
         applyHud();
+      }
+      if (it.flows) {
+        activeFlows = [...it.flows];
+        applyFlows();
       }
       if (it.note) emitLog('nt', undefined, it.note);
       if (it.sys) emitLog('sys', it.sys[0], it.sys[1]);
@@ -551,18 +571,20 @@ export function StageCanvas({
         const lk = lesson.links[it.link];
         await clock.travel(it.link, false, lk.kind);
         if (myRun !== runIdRef.current) return;
-        if (lesson.states[lk.b]) setState(lk.b);
+        if (lesson.states[lk.b] || st.layout === 'custom') setState(lk.b);
         else if (lesson.nodes[lk.b]?.kind === 'block') hitNode(lk.b);
       }
+      if (it.activateNode) setState(it.activateNode);
       if (it.screen) setScreen(it.screen);
       if (it.memory) setMemory(it.memory);
-      if (it.callbacks && it.link) {
-        const lk = lesson.links[it.link];
+      if (it.callbacks) {
+        const lkKind = it.link ? lesson.links[it.link].kind : 'up';
+        const tag = it.logTag ?? defaultTag;
         for (let i = 0; i < it.callbacks.length; i++) {
           if (i > 0) await clock.sleep(340);
           if (myRun !== runIdRef.current) return;
           if (it.states?.[i]) setState(it.states[i]);
-          emitLog('cb', 'MainActivity', it.callbacks[i], lk.kind);
+          emitLog('cb', tag, it.callbacks[i], lkKind);
         }
       }
       await clock.sleep(it.link || it.packetLink ? 220 : 420);
@@ -573,7 +595,7 @@ export function StageCanvas({
       callbacksRef.current.onLiveChange(true);
       callbacksRef.current.onLogReset();
       emitLog('ac', undefined, st.actionLine);
-      await clock.sleep(800);
+      await clock.sleep(750);
       for (const item of st.sequence) {
         if (myRun !== runIdRef.current) return;
         await runItem(item);

@@ -31,11 +31,49 @@ export function CheatsheetView() {
         </div>
         <Link className="btn" href={`/lessons/${activeCourse.defaultLessonId}/`}>
           <Icon name="left" />
-          Back to Lesson
+          Back to Lessons
         </Link>
       </div>
 
       <div className="cs-grid">
+        <div className="card cs-card full">
+          <h2>
+            <Icon name="grid" />
+            All 5 Android Components at a Glance
+          </h2>
+          <table className="cs-tbl">
+            <thead>
+              <tr>
+                <th>Component</th>
+                <th>Default Thread</th>
+                <th>Triggered By</th>
+                <th>Top Pitfall</th>
+                <th>Modern Best Practice</th>
+              </tr>
+            </thead>
+            <tbody>
+              {cs.componentSummary.map((row) => (
+                <tr key={row.id}>
+                  <td>
+                    <Link
+                      href={`/lessons/${row.id}/`}
+                      style={{ fontWeight: 800, textDecoration: 'underline' }}
+                    >
+                      {row.title}
+                    </Link>
+                  </td>
+                  <td>
+                    <code>{row.thread}</code>
+                  </td>
+                  <td>{row.startedBy}</td>
+                  <td>{row.pitfall}</td>
+                  <td>{row.modernBest}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+
         <div className="card cs-card full">
           <h2>
             <Icon name="layers" />

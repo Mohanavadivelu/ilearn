@@ -20,7 +20,7 @@ interface AppState {
   hydrate: () => void;
   toggleTheme: () => void;
   markStepSeen: (lessonId: string, stepIndex: number) => void;
-  markLessonComplete: (lessonId: string) => void;
+  markLessonComplete: (lessonId: string, lessonTitle?: string) => void;
   setProgressDrawerOpen: (open: boolean) => void;
   setQuizAnswer: (questionId: string, optionIndex: number) => void;
   resetQuizAnswers: () => void;
@@ -107,13 +107,13 @@ export const useAppStore = create<AppState>((set, get) => ({
     set({ seenStepsByLesson, lastStepByLesson });
   },
 
-  markLessonComplete: (lessonId) => {
+  markLessonComplete: (lessonId, lessonTitle) => {
     const prev = get().completedLessons;
     if (prev.includes(lessonId)) return;
     const completedLessons = [...prev, lessonId];
     persistJson('ai:completedLessons', completedLessons);
     set({ completedLessons });
-    get().showToast('Lesson 1 complete! Activity Lifecycle marked done.');
+    get().showToast(`Lesson complete! ${lessonTitle ?? lessonId} marked done.`);
   },
 
   setProgressDrawerOpen: (open) => {

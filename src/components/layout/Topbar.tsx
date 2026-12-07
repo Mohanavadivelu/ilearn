@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import React, { useEffect, useRef, useState } from 'react';
-import { activeCourse, getLesson } from '@/content/registry';
+import { activeCourse, getAllQuizQuestions } from '@/content/registry';
 import { Icon } from '@/lib/icons';
 import { useAppStore } from '@/store/useAppStore';
 
@@ -30,10 +30,9 @@ export function Topbar() {
   const [isDarkIcon, setIsDarkIcon] = useState(false);
   const langRef = useRef<HTMLDivElement | null>(null);
 
-  const defaultLesson = getLesson(activeCourse.defaultLessonId);
-  const totalQ = defaultLesson?.quiz.length ?? 4;
-  const correctQ =
-    defaultLesson?.quiz.filter((q) => quizAnswers[q.id] === q.answerIndex).length ?? 0;
+  const allQuiz = getAllQuizQuestions();
+  const totalQ = allQuiz.length;
+  const correctQ = allQuiz.filter((q) => quizAnswers[q.id] === q.answerIndex).length;
 
   useEffect(() => {
     const dark = theme

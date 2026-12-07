@@ -88,8 +88,12 @@ export interface SequenceItem {
   screen?: PhoneScreen;
   memory?: Partial<MemoryMap>;
   callbacks?: string[];
+  logTag?: string;
   states?: string[];
+  activateNode?: string;
   intHud?: [string, string, string, string];
+  hud?: HudMetric[];
+  flows?: FlowDef[];
 }
 
 export interface StepCallout {
@@ -112,12 +116,16 @@ export interface StepSpec {
   recap?: string[];
   callout: StepCallout;
   diff?: StepDiff[];
-  layout: 'life' | 'int';
+  layout: 'life' | 'int' | 'custom';
   nodes: string[];
   links: string[];
   initialState: string;
   initialMemory: MemoryMap;
   initialScreen?: PhoneScreen;
+  initialHud?: HudMetric[];
+  legend?: LegendItem[];
+  flows?: FlowDef[];
+  highlightNodes?: string[];
   actionLine: string;
   sequence: SequenceItem[];
 }
@@ -155,6 +163,14 @@ export interface LessonSpec {
   summary: string;
   durationMin: number;
   difficulty: 'Beginner' | 'Intermediate' | 'Advanced';
+  defaultLogTag?: string;
+  consolePreset?: {
+    title: string;
+    command: string;
+  };
+  nextLessonId?: string;
+  nextLessonTitle?: string;
+  legend?: LegendItem[];
   nodes: Record<string, NodeDef>;
   links: Record<string, LinkDef>;
   states: Record<string, StatePreset>;
@@ -195,10 +211,20 @@ export interface AdbCommand {
   description: string;
 }
 
+export interface ComponentQuickRef {
+  id: string;
+  title: string;
+  thread: string;
+  startedBy: string;
+  pitfall: string;
+  modernBest: string;
+}
+
 export interface CheatsheetSpec {
   title: string;
   crumb: string;
   subtitle: string;
+  componentSummary: ComponentQuickRef[];
   survivalRows: CheatsheetRow[];
   callbackRows: CallbackScenarioRow[];
   adbCommands: AdbCommand[];

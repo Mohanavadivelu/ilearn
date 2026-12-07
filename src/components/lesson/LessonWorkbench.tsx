@@ -34,7 +34,7 @@ export function LessonWorkbench({ lesson }: { lesson: LessonSpec }) {
   const [speedIdx, setSpeedIdx] = useState(0);
   const [logs, setLogs] = useState<LogEntry[]>([]);
   const [live, setLive] = useState(true);
-  const [initializedStep, setInitializedStep] = useState(false);
+  const [initializedLessonId, setInitializedLessonId] = useState<string | null>(null);
 
   const speed = SPEEDS[speedIdx];
 
@@ -45,7 +45,7 @@ export function LessonWorkbench({ lesson }: { lesson: LessonSpec }) {
       setPaused(false);
       markStepSeen(lesson.id, next);
       if (next === lesson.steps.length - 1) {
-        markLessonComplete(lesson.id);
+        markLessonComplete(lesson.id, lesson.title);
       }
       const stepId = lesson.steps[next].id;
       if (typeof window !== 'undefined' && window.location.hash.slice(1) !== stepId) {
@@ -59,21 +59,20 @@ export function LessonWorkbench({ lesson }: { lesson: LessonSpec }) {
     [lesson, markLessonComplete, markStepSeen],
   );
 
-  // Sync initial step from URL hash or persisted last step once hydrated
   useEffect(() => {
-    if (!hydrated || initializedStep) return;
+    if (!hydrated || initializedLessonId === lesson.id) return;
     const hash = typeof window !== 'undefined' ? window.location.hash.slice(1) : '';
     const hashIdx = lesson.steps.findIndex((s) => s.id === hash);
     const saved = lastStepByLesson[lesson.id] ?? 0;
     const target =
       hashIdx >= 0 ? hashIdx : Math.max(0, Math.min(lesson.steps.length - 1, saved));
     setStepIndex(target);
+    setPaused(false);
     markStepSeen(lesson.id, target);
-    if (target === lesson.steps.length - 1) markLessonComplete(lesson.id);
-    setInitializedStep(true);
-  }, [hydrated, initializedStep, lastStepByLesson, lesson, markLessonComplete, markStepSeen]);
+    if (target === lesson.steps.length - 1) markLessonComplete(lesson.id, lesson.title);
+    setInitializedLessonId(lesson.id);
+  }, [hydrated, initializedLessonId, lastStepByLesson, lesson, markLessonComplete, markStepSeen]);
 
-  // Listen for hash changes & CommandPalette jump events
   useEffect(() => {
     const onHash = () => {
       const h = window.location.hash.slice(1);
@@ -81,7 +80,8 @@ export function LessonWorkbench({ lesson }: { lesson: LessonSpec }) {
       if (i >= 0) goToStep(i);
     };
     const onJump = (e: Event) => {
-      const detail = (e as CustomEvent<{ stepIndex: number }>).detail;
+      const detail = (e as CustomEvent<{ lessonId?: string; stepIndex: number }>).detail;
+      if (detail?.lessonId && detail.lessonId !== lesson.id) return;
       if (typeof detail?.stepIndex === 'number') goToStep(detail.stepIndex);
     };
     window.addEventListener('hashchange', onHash);
@@ -90,9 +90,8 @@ export function LessonWorkbench({ lesson }: { lesson: LessonSpec }) {
       window.removeEventListener('hashchange', onHash);
       window.removeEventListener('ai:jump-step', onJump);
     };
-  }, [goToStep, lesson.steps]);
+  }, [goToStep, lesson.id, lesson.steps]);
 
-  // Keyboard shortcuts
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (paletteOpen) return;
@@ -117,19 +116,24 @@ export function LessonWorkbench({ lesson }: { lesson: LessonSpec }) {
     return new Set([...list, stepIndex]);
   }, [lesson.id, seenStepsByLesson, stepIndex]);
 
-  const step = lesson.steps[stepIndex];
+  const safeStepIndex = Math.min(stepIndex, lesson.steps.length - 1);
+  const step = lesson.steps[safeStepIndex];
   const nextStepLabel =
-    stepIndex < lesson.steps.length - 1
-      ? `Next: ${lesson.steps[stepIndex + 1].shortLabel}`
-      : 'Practice Quiz';
+    safeStepIndex < lesson.steps.length - 1
+      ? `Next: ${lesson.steps[safeStepIndex + 1].shortLabel}`
+      : lesson.nextLessonTitle
+        ? `Next: ${lesson.nextLessonTitle}`
+        : 'Practice Quiz';
+
+  const consolePreset = lesson.consolePreset ?? activeCourse.consolePreset;
 
   const handleLogReset = useCallback(() => setLogs([]), []);
   const handleLogLine = useCallback((entry: LogEntry) => {
     setLogs((prev) => [...prev, entry]);
   }, []);
   const handleStepComplete = useCallback(() => {
-    markLessonComplete(lesson.id);
-  }, [lesson.id, markLessonComplete]);
+    markLessonComplete(lesson.id, lesson.title);
+  }, [lesson.id, lesson.title, markLessonComplete]);
 
   return (
     <main className="app">
@@ -169,7 +173,7 @@ export function LessonWorkbench({ lesson }: { lesson: LessonSpec }) {
 
         <StageCanvas
           lesson={lesson}
-          stepIndex={stepIndex}
+          stepIndex={safeStepIndex}
           replayNonce={replayNonce}
           paused={paused}
           speed={speed}
@@ -190,15 +194,15 @@ export function LessonWorkbench({ lesson }: { lesson: LessonSpec }) {
         />
 
         <LiveConsole
-          title={activeCourse.consolePreset.title}
-          command={activeCourse.consolePreset.command}
+          title={consolePreset.title}
+          command={consolePreset.command}
           entries={logs}
           live={live}
         />
 
         <StepTrack
           steps={lesson.steps}
-          activeIndex={stepIndex}
+          activeIndex={safeStepIndex}
           seenSet={seenSet}
           onSelect={goToStep}
         />
@@ -207,12 +211,13 @@ export function LessonWorkbench({ lesson }: { lesson: LessonSpec }) {
       <aside className="rail">
         <GuideCard
           step={step}
-          stepIndex={stepIndex}
+          stepIndex={safeStepIndex}
           totalSteps={lesson.steps.length}
           nextStepLabel={nextStepLabel}
-          onBack={() => goToStep(stepIndex - 1)}
+          onBack={() => goToStep(safeStepIndex - 1)}
           onNext={() => {
-            if (stepIndex < lesson.steps.length - 1) goToStep(stepIndex + 1);
+            if (safeStepIndex < lesson.steps.length - 1) goToStep(safeStepIndex + 1);
+            else if (lesson.nextLessonId) router.push(`/lessons/${lesson.nextLessonId}/`);
             else router.push('/practice/');
           }}
         />

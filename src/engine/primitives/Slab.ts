@@ -9,10 +9,17 @@ export function renderSlab(id: string, node: NodeDef, memory: MemoryMap): string
   s += poly(g.left, 'fl') + poly(g.right, 'fr') + poly(g.top, 'ft');
 
   let label = node.label ?? '';
-  if (id === 'app') {
+  let isGhost = false;
+
+  if (node.memKey) {
+    const [val, status] = memory[node.memKey.key] ?? ['', 'kept'];
+    isGhost = status === 'lost';
+    label = isGhost ? `${node.memKey.prefix.trim()} · killed` : `${node.memKey.prefix}${val}`;
+  } else if (id === 'app') {
     const [val, status] = memory.pid ?? ['12034', 'kept'];
-    label = status === 'lost' ? 'process killed' : `app process · pid ${val}`;
-  } else if (id === 'sys') {
+    isGhost = status === 'lost';
+    label = isGhost ? 'process killed' : `app process · pid ${val}`;
+  } else if (id === 'sys' && !label) {
     label = 'system_server';
   }
 
@@ -20,7 +27,6 @@ export function renderSlab(id: string, node: NodeDef, memory: MemoryMap): string
   const isSW = node.labelPos === 'sw';
   const mx = isSouth ? g.S[0] : isSW ? (g.W[0] + g.S[0]) / 2 - 10 : (g.W[0] + g.S[0]) / 2 - 12;
   const my = isSouth ? g.S[1] + 16 : isSW ? (g.W[1] + g.S[1]) / 2 + 18 : (g.W[1] + g.S[1]) / 2 + 17;
-  const isGhost = id === 'app' && memory.pid?.[1] === 'lost';
   if (label) s += pill(label, mx, my, isGhost ? 'ghost' : '');
   return s;
 }

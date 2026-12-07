@@ -5,6 +5,27 @@ const toneSchema = z.enum(['mint', 'rose', 'lilac', 'sky', 'butter', 'peach', 's
 const portSchema = z.enum(['top', 'front', 'left', 'right', 'edge']);
 const linkKindSchema = z.enum(['up', 'dn', 'new', 'bun', 'kill', 'ipc', 'io', 'feed']);
 
+const hudMetricSchema = z.object({
+  icon: z.enum(['layers', 'eye', 'hand', 'cpu', 'send', 'list']),
+  label: z.string(),
+  value: z.string(),
+  color: z.string(),
+});
+
+const legendItemSchema = z.object({
+  kind: z.enum(['dot', 'square', 'line', 'dotted']),
+  color: z.string(),
+  label: z.string(),
+});
+
+const flowSchema = z.object({
+  linkId: z.string(),
+  rev: z.boolean().optional(),
+  cls: z.enum(['in', 'fr']),
+  rate: z.number().positive(),
+  speed: z.number().positive(),
+});
+
 const nodeSchema = z.object({
   kind: z.enum(['block', 'slab', 'obj', 'phone']),
   at: z.tuple([z.number(), z.number()]).optional(),
@@ -52,12 +73,16 @@ const stepSchema = z.object({
       }),
     )
     .optional(),
-  layout: z.enum(['life', 'int']),
+  layout: z.enum(['life', 'int', 'custom']),
   nodes: z.array(z.string()).min(1),
   links: z.array(z.string()),
   initialState: z.string(),
   initialMemory: z.record(z.tuple([z.string(), z.enum(['none', 'new', 'kept', 'lost'])])),
   initialScreen: z.enum(['home', 'splash', 'app', 'dialog', 'camera']).optional(),
+  initialHud: z.array(hudMetricSchema).optional(),
+  legend: z.array(legendItemSchema).optional(),
+  flows: z.array(flowSchema).optional(),
+  highlightNodes: z.array(z.string()).optional(),
   actionLine: z.string(),
   sequence: z.array(z.record(z.unknown())),
 });
@@ -72,6 +97,11 @@ export const lessonSpecSchema = z.object({
   summary: z.string().min(1),
   durationMin: z.number().int().positive(),
   difficulty: z.enum(['Beginner', 'Intermediate', 'Advanced']),
+  defaultLogTag: z.string().optional(),
+  consolePreset: z.object({ title: z.string(), command: z.string() }).optional(),
+  nextLessonId: z.string().optional(),
+  nextLessonTitle: z.string().optional(),
+  legend: z.array(legendItemSchema).optional(),
   nodes: z.record(nodeSchema),
   links: z.record(linkSchema),
   states: z.record(
@@ -118,7 +148,7 @@ export function validateLessonIntegrity(lesson: LessonSpec): string[] {
   }
 
   lesson.steps.forEach((step, idx) => {
-    if (!lesson.states[step.initialState]) {
+    if (step.layout === 'life' && !lesson.states[step.initialState]) {
       errors.push(`Step ${idx + 1} (${step.id}) has unknown initialState "${step.initialState}"`);
     }
     for (const nId of step.nodes) {
@@ -133,6 +163,9 @@ export function validateLessonIntegrity(lesson: LessonSpec): string[] {
       }
       if (item.packetLink && !lesson.links[item.packetLink]) {
         errors.push(`Step ${idx + 1} (${step.id}) sequence references unknown packetLink "${item.packetLink}"`);
+      }
+      if (item.hit && !lesson.nodes[item.hit]) {
+        errors.push(`Step ${idx + 1} (${step.id}) sequence hit references unknown node "${item.hit}"`);
       }
     }
   });

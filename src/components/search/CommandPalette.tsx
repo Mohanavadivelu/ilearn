@@ -2,7 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { activeCourse, getLesson } from '@/content/registry';
+import { activeCourse, getAllLessons, getLesson } from '@/content/registry';
 import { Icon } from '@/lib/icons';
 import { useAppStore } from '@/store/useAppStore';
 
@@ -10,7 +10,9 @@ type PaletteEntry =
   | {
       kind: 'recent' | 'step';
       lessonId: string;
+      lessonTitle: string;
       stepIndex: number;
+      stepId: string;
       title: string;
       sub: string;
       badge: string;
@@ -45,6 +47,7 @@ export function CommandPalette() {
   const [selected, setSelected] = useState(0);
   const inputRef = useRef<HTMLInputElement | null>(null);
 
+  const lessons = getAllLessons();
   const defaultLesson = getLesson(activeCourse.defaultLessonId)!;
   const lastStepIdx = lastStepByLesson[defaultLesson.id] ?? 0;
 
@@ -60,15 +63,25 @@ export function CommandPalette() {
     const qq = query.trim().toLowerCase();
     const list: PaletteEntry[] = [];
 
-    const stepHits = defaultLesson.steps
-      .map((s, i) => ({
-        step: s,
-        i,
-        haystack: [s.title, s.shortLabel, ...(s.body ?? []), ...(s.recap ?? [])]
-          .join(' ')
-          .toLowerCase(),
-      }))
-      .filter((x) => !qq || x.haystack.includes(qq));
+    const allStepHits = lessons.flatMap((lesson) =>
+      lesson.steps
+        .map((s, i) => ({
+          lesson,
+          step: s,
+          i,
+          haystack: [
+            lesson.title,
+            s.title,
+            s.shortLabel,
+            s.tag[0],
+            ...(s.body ?? []),
+            ...(s.recap ?? []),
+          ]
+            .join(' ')
+            .toLowerCase(),
+        }))
+        .filter((x) => !qq || x.haystack.includes(qq)),
+    );
 
     const lessonHits: Array<{
       id: string;
@@ -98,7 +111,9 @@ export function CommandPalette() {
       list.push({
         kind: 'recent',
         lessonId: defaultLesson.id,
+        lessonTitle: defaultLesson.title,
         stepIndex: lastStepIdx,
+        stepId: curStep.id,
         title: `Continue: ${curStep.title}`,
         sub: `${defaultLesson.title} · Step ${lastStepIdx + 1} of ${defaultLesson.steps.length}`,
         badge: 'RESUME',
@@ -106,19 +121,22 @@ export function CommandPalette() {
       });
     }
 
-    for (const hit of stepHits) {
+    const shownSteps = qq ? allStepHits.slice(0, 12) : allStepHits.slice(0, 6);
+    for (const hit of shownSteps) {
       list.push({
         kind: 'step',
-        lessonId: defaultLesson.id,
+        lessonId: hit.lesson.id,
+        lessonTitle: hit.lesson.title,
         stepIndex: hit.i,
+        stepId: hit.step.id,
         title: hit.step.title,
-        sub: `Step ${hit.i + 1} · ${hit.step.shortLabel} · ${hit.step.tag[0]}`,
+        sub: `${hit.lesson.title} · Step ${hit.i + 1} (${hit.step.shortLabel})`,
         badge: hit.step.tag[0],
         badgeColor: hit.step.tag[1],
       });
     }
 
-    const shownLessons = qq ? lessonHits : lessonHits.slice(0, 5);
+    const shownLessons = qq ? lessonHits : lessonHits.slice(0, 6);
     for (const l of shownLessons) {
       list.push({
         kind: 'lesson',
@@ -129,8 +147,8 @@ export function CommandPalette() {
       });
     }
 
-    return { items: list, stepCount: stepHits.length, lessonCount: lessonHits.length };
-  }, [defaultLesson, lastStepIdx, query]);
+    return { items: list, stepCount: allStepHits.length, lessonCount: lessonHits.length };
+  }, [defaultLesson, lastStepIdx, lessons, query]);
 
   useEffect(() => {
     setSelected(0);
@@ -140,10 +158,11 @@ export function CommandPalette() {
     if (!entry) return;
     setPaletteOpen(false);
     if (entry.kind === 'recent' || entry.kind === 'step') {
-      const stepId = defaultLesson.steps[entry.stepIndex]?.id ?? 'launch';
-      router.push(`/lessons/${entry.lessonId}/#${stepId}`);
+      router.push(`/lessons/${entry.lessonId}/#${entry.stepId}`);
       window.dispatchEvent(
-        new CustomEvent('ai:jump-step', { detail: { stepIndex: entry.stepIndex } }),
+        new CustomEvent('ai:jump-step', {
+          detail: { lessonId: entry.lessonId, stepIndex: entry.stepIndex },
+        }),
       );
     } else if (entry.kind === 'lesson' && entry.available) {
       router.push(`/lessons/${entry.lessonId}/`);
@@ -189,7 +208,7 @@ export function CommandPalette() {
     const isSolid = entry.badgeColor === 'solid';
     return (
       <button
-        key={`${entry.kind}-${entry.stepIndex}`}
+        key={`${entry.kind}-${entry.lessonId}-${entry.stepIndex}`}
         className={`pal-item${isSel ? ' sel' : ''}`}
         onMouseEnter={() => setSelected(globalIndex)}
         onClick={() => choose(entry)}
@@ -231,7 +250,7 @@ export function CommandPalette() {
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search steps, callbacks, or planned lessons…"
+            placeholder="Search across all 5 lessons, steps & APIs…"
             autoComplete="off"
             onKeyDown={(e) => {
               if (e.key === 'ArrowDown') {
@@ -261,9 +280,7 @@ export function CommandPalette() {
 
           {stepItems.length > 0 && (
             <>
-              <div className="pal-grp">
-                Steps in {defaultLesson.title} ({stepCount})
-              </div>
+              <div className="pal-grp">Interactive Steps ({stepCount})</div>
               {stepItems.map((it) => renderEntry(it, cursor++))}
             </>
           )}

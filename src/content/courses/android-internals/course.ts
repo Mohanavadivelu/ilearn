@@ -18,10 +18,10 @@ export const androidInternalsCourse: CourseConfig = {
       colorVar: 'var(--mint)',
       lessons: [
         { id: 'activity-lifecycle', title: 'Activity lifecycle', available: true },
-        { id: 'fragment-lifecycle', title: 'Fragment lifecycle', available: false },
-        { id: 'services', title: 'Services', available: false },
-        { id: 'broadcast-receivers', title: 'Broadcast receivers', available: false },
-        { id: 'content-providers', title: 'Content providers', available: false },
+        { id: 'fragment-lifecycle', title: 'Fragment lifecycle', available: true },
+        { id: 'services', title: 'Services', available: true },
+        { id: 'broadcast-receivers', title: 'Broadcast receivers', available: true },
+        { id: 'content-providers', title: 'Content providers', available: true },
       ],
     },
     {
