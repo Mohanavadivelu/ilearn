@@ -11,7 +11,8 @@ export function renderObjectCube(node: NodeDef, memory: MemoryMap): string {
   if (node.memKey) {
     const { key, prefix } = node.memKey;
     const [val, status] = memory[key] ?? ['—', 'none'];
-    const text = status === 'lost' ? `${prefix.trim()} · gone` : `${prefix}${val}`;
+    const base = prefix.replace(/\s*·\s*$/, '').trim();
+    const text = status === 'lost' ? `${base} · gone` : `${prefix}${val}`;
     s += pill(text, 0, -g.z - ((a + b) * ISO_U) / 2 - 14, status === 'lost' ? 'ghost' : '');
   }
   return s;

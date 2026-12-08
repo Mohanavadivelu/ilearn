@@ -476,6 +476,7 @@ export const contentProvidersLesson: LessonSpec = {
     'Understand cross-process content:// URI resolution, cold-start provider overhead, ashmem CursorWindows, FileProvider grants, and SQL hardening.',
   durationMin: 8,
   difficulty: 'Intermediate',
+  visualStyle: 'studio',
   defaultLogTag: 'NotesProvider',
   consolePreset: {
     title: 'Logcat',

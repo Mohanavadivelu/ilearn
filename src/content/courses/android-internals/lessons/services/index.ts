@@ -548,6 +548,7 @@ export const servicesLesson: LessonSpec = {
     'Bust the background-thread myth, navigate Android 8+ background limits, master Foreground & Bound Services, and know when to pick WorkManager.',
   durationMin: 9,
   difficulty: 'Beginner',
+  visualStyle: 'studio',
   defaultLogTag: 'SyncService',
   consolePreset: {
     title: 'Logcat',

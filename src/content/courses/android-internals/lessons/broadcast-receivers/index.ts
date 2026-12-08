@@ -487,6 +487,7 @@ export const broadcastReceiversLesson: LessonSpec = {
     'Trace system events through AMS BroadcastQueue, avoid the 10-second Main-thread ANR trap with goAsync(), and lock down receivers on Android 14.',
   durationMin: 8,
   difficulty: 'Beginner',
+  visualStyle: 'studio',
   defaultLogTag: 'NetReceiver',
   consolePreset: {
     title: 'Logcat',

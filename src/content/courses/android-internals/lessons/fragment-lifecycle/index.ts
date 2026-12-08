@@ -566,6 +566,7 @@ export const fragmentLifecycleLesson: LessonSpec = {
     'Understand why a Fragment has two lifecycles, what happens on the back stack, and how to avoid the classic viewLifecycleOwner leak.',
   durationMin: 8,
   difficulty: 'Beginner',
+  visualStyle: 'studio',
   defaultLogTag: 'NotesFragment',
   consolePreset: {
     title: 'Logcat',

@@ -163,7 +163,7 @@ function renderNodeHtml(
   }
 }
 
-function renderStudioFloorZones(layout: StepSpec['layout']): string {
+function renderStudioFloorZones(lessonId: string, layout: StepSpec['layout']): string {
   if (layout === 'int') {
     return (
       `<g class="st-floor-zones">` +
@@ -172,9 +172,22 @@ function renderStudioFloorZones(layout: StepSpec['layout']): string {
       `</g>`
     );
   }
+  if (lessonId === 'activity-lifecycle' || lessonId === 'fragment-lifecycle') {
+    return (
+      `<g class="st-floor-zones">` +
+      `<text class="st-floor-lbl" transform="matrix(1 .5 -1 .5 752 430)">DEVICE PAD</text>` +
+      `</g>`
+    );
+  }
+  const labelMap: Record<string, string> = {
+    services: 'EXECUTION PIPELINE',
+    'broadcast-receivers': 'BROADCAST DISPATCH',
+    'content-providers': 'CROSS-PROCESS IPC',
+  };
+  const lbl = labelMap[lessonId] ?? 'ANDROID WORKBENCH';
   return (
     `<g class="st-floor-zones">` +
-    `<text class="st-floor-lbl" transform="matrix(1 .5 -1 .5 752 430)">DEVICE PAD</text>` +
+    `<text class="st-floor-lbl" transform="matrix(1 .5 -1 .5 696 420)">${lbl}</text>` +
     `</g>`
   );
 }
@@ -368,7 +381,7 @@ export function StageCanvas({
 
     if (isStudio && gFloorRef.current) {
       const slot = gFloorRef.current.querySelector('.st-zones-slot');
-      if (slot) slot.innerHTML = renderStudioFloorZones(st.layout);
+      if (slot) slot.innerHTML = renderStudioFloorZones(lesson.id, st.layout);
     }
 
     clock.cancelAll();
