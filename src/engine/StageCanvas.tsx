@@ -12,6 +12,14 @@ import {
   STAGE_VIEWBOX,
 } from './iso-math';
 import { renderPrimitive } from './primitives/registry';
+import { buildStudioDefs } from './studio/studio-defs';
+import { studioPill } from './studio/studio-math';
+import {
+  renderStudioBlock,
+  renderStudioObject,
+  renderStudioPhone,
+  renderStudioSlab,
+} from './studio/studio-props';
 import type {
   FlowDef,
   HudMetric,
@@ -20,6 +28,7 @@ import type {
   LinkKind,
   LogEntry,
   MemoryMap,
+  NodeDef,
   PhoneOrientation,
   PhoneScreen,
   SequenceItem,
@@ -134,6 +143,42 @@ function resolveLegend(lesson: LessonSpec, step: StepSpec): LegendItem[] {
   ];
 }
 
+function renderNodeHtml(
+  isStudio: boolean,
+  id: string,
+  def: NodeDef,
+  ctx: { memory: MemoryMap; screen: PhoneScreen; orient: PhoneOrientation },
+): string {
+  if (!isStudio) return renderPrimitive(id, def, ctx);
+  switch (def.kind) {
+    case 'phone':
+      return renderStudioPhone(ctx.screen, ctx.orient);
+    case 'slab':
+      return renderStudioSlab(id, def, ctx.memory);
+    case 'obj':
+      return renderStudioObject(id, def, ctx.memory);
+    case 'block':
+    default:
+      return renderStudioBlock(id, def);
+  }
+}
+
+function renderStudioFloorZones(layout: StepSpec['layout']): string {
+  if (layout === 'int') {
+    return (
+      `<g class="st-floor-zones">` +
+      `<text class="st-floor-lbl" transform="matrix(1 .5 -1 .5 98 378)">SYSTEM PROCESS</text>` +
+      `<text class="st-floor-lbl" transform="matrix(1 .5 -1 .5 640 426)">APP MAIN LOOPER</text>` +
+      `</g>`
+    );
+  }
+  return (
+    `<g class="st-floor-zones">` +
+    `<text class="st-floor-lbl" transform="matrix(1 .5 -1 .5 752 430)">DEVICE PAD</text>` +
+    `</g>`
+  );
+}
+
 interface StageCanvasProps {
   lesson: LessonSpec;
   stepIndex: number;
@@ -163,10 +208,13 @@ export function StageCanvas({
   onLiveChange,
   onStepSequenceComplete,
 }: StageCanvasProps) {
+  const isStudio = lesson.visualStyle === 'studio';
   const svgRef = useRef<SVGSVGElement | null>(null);
+  const gFloorRef = useRef<SVGGElement | null>(null);
   const gNRef = useRef<SVGGElement | null>(null);
   const gLRef = useRef<SVGGElement | null>(null);
   const gPRef = useRef<SVGGElement | null>(null);
+  const gFxRef = useRef<SVGGElement | null>(null);
 
   const nodeElsRef = useRef<Map<string, SVGGElement>>(new Map());
   const linkElsRef = useRef<Map<string, LinkElements>>(new Map());
@@ -205,34 +253,50 @@ export function StageCanvas({
     if (!svg) return;
 
     const defs = document.createElementNS(NS, 'defs');
-    defs.innerHTML =
-      `<pattern id="grid" width="${2 * ISO_U}" height="${ISO_U}" patternUnits="userSpaceOnUse">` +
-      `<path d="M0 ${ISO_U / 2}L${ISO_U} 0L${2 * ISO_U} ${ISO_U / 2}L${ISO_U} ${ISO_U}Z" fill="none" stroke="var(--grid)" stroke-width="1.15"/>` +
-      `</pattern>` +
-      `<radialGradient id="glow"><stop offset="0" stop-color="var(--mint-d)" stop-opacity=".55"/><stop offset="1" stop-color="var(--mint-d)" stop-opacity="0"/></radialGradient>` +
-      Object.entries(MARKER_COLORS)
-        .map(
-          ([k, c]) =>
-            `<marker id="m-${k}" viewBox="0 0 12 12" markerWidth="10" markerHeight="10" refX="9" refY="6" orient="auto" markerUnits="userSpaceOnUse"><path d="M1 1.5L11 6L1 10.5Z" style="fill:${c}" stroke="var(--ink)" stroke-width="1"/></marker>`,
-        )
-        .join('');
+    if (isStudio) {
+      defs.innerHTML = buildStudioDefs();
+    } else {
+      defs.innerHTML =
+        `<pattern id="grid" width="${2 * ISO_U}" height="${ISO_U}" patternUnits="userSpaceOnUse">` +
+        `<path d="M0 ${ISO_U / 2}L${ISO_U} 0L${2 * ISO_U} ${ISO_U / 2}L${ISO_U} ${ISO_U}Z" fill="none" stroke="var(--grid)" stroke-width="1.15"/>` +
+        `</pattern>` +
+        `<radialGradient id="glow"><stop offset="0" stop-color="var(--mint-d)" stop-opacity=".55"/><stop offset="1" stop-color="var(--mint-d)" stop-opacity="0"/></radialGradient>` +
+        Object.entries(MARKER_COLORS)
+          .map(
+            ([k, c]) =>
+              `<marker id="m-${k}" viewBox="0 0 12 12" markerWidth="10" markerHeight="10" refX="9" refY="6" orient="auto" markerUnits="userSpaceOnUse"><path d="M1 1.5L11 6L1 10.5Z" style="fill:${c}" stroke="var(--ink)" stroke-width="1"/></marker>`,
+          )
+          .join('');
+    }
 
-    const floor = document.createElementNS(NS, 'rect');
-    floor.setAttribute('x', '-1000');
-    floor.setAttribute('y', '-1000');
-    floor.setAttribute('width', '3000');
-    floor.setAttribute('height', '3000');
-    floor.setAttribute('fill', 'url(#grid)');
+    const gFloor = document.createElementNS(NS, 'g');
+    if (isStudio) {
+      gFloor.innerHTML =
+        `<rect x="-240" y="-240" width="1440" height="980" fill="url(#st-spotlight)"/>` +
+        `<rect x="0" y="-28" width="960" height="526" fill="url(#st-grid)" mask="url(#st-grid-mask)"/>` +
+        `<g class="st-zones-slot"></g>`;
+    } else {
+      const floor = document.createElementNS(NS, 'rect');
+      floor.setAttribute('x', '-1000');
+      floor.setAttribute('y', '-1000');
+      floor.setAttribute('width', '3000');
+      floor.setAttribute('height', '3000');
+      floor.setAttribute('fill', 'url(#grid)');
+      gFloor.appendChild(floor);
+    }
 
     const gN = document.createElementNS(NS, 'g');
     const gL = document.createElementNS(NS, 'g');
     const gP = document.createElementNS(NS, 'g');
+    const gFx = document.createElementNS(NS, 'g');
 
     svg.innerHTML = '';
-    svg.append(defs, floor, gN, gL, gP);
+    svg.append(defs, gFloor, gN, gL, gP, gFx);
+    gFloorRef.current = gFloor;
     gNRef.current = gN;
     gLRef.current = gL;
     gPRef.current = gP;
+    gFxRef.current = gFx;
 
     const handleOver = (e: PointerEvent) => {
       const target = e.target as Element | null;
@@ -248,9 +312,22 @@ export function StageCanvas({
     gN.addEventListener('pointerover', handleOver);
     gN.addEventListener('pointerout', handleOut);
 
+    const spawnArrivalFx = (x: number, y: number, cls: LinkKind | 'bun') => {
+      if (!isStudio || !gFxRef.current) return;
+      const fx = document.createElementNS(NS, 'g');
+      fx.setAttribute('class', `st-fx st-fx-${cls}`);
+      fx.setAttribute('transform', `translate(${x.toFixed(1)},${y.toFixed(1)})`);
+      fx.innerHTML =
+        `<circle class="fx-ring" r="6.5"/>` +
+        `<circle class="fx-ring fx-ring-2" r="4.5"/>`;
+      gFxRef.current.appendChild(fx);
+      setTimeout(() => fx.remove(), 800);
+    };
+
     const clock = new StageClock(
       () => gPRef.current,
       (id) => linkElsRef.current.get(id),
+      spawnArrivalFx,
     );
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     clock.start(reduced);
@@ -265,7 +342,7 @@ export function StageCanvas({
       linkElsRef.current.clear();
       hasMountedRef.current = false;
     };
-  }, [lesson]);
+  }, [isStudio, lesson]);
 
   useEffect(() => {
     if (clockRef.current) clockRef.current.paused = paused;
@@ -289,7 +366,13 @@ export function StageCanvas({
     const NE = nodeElsRef.current;
     const LE = linkElsRef.current;
 
+    if (isStudio && gFloorRef.current) {
+      const slot = gFloorRef.current.querySelector('.st-zones-slot');
+      if (slot) slot.innerHTML = renderStudioFloorZones(st.layout);
+    }
+
     clock.cancelAll();
+    if (gFxRef.current) gFxRef.current.innerHTML = '';
     const myRun = ++runIdRef.current;
 
     let curState = st.initialState;
@@ -335,7 +418,7 @@ export function StageCanvas({
       const A = anchor(lesson.nodes, id, orient);
       el.setAttribute('transform', `translate(${A[0].toFixed(1)},${A[1].toFixed(1)})`);
       const inner = el.firstChild as SVGGElement;
-      inner.innerHTML = renderPrimitive(id, def, { memory: mem, screen, orient });
+      inner.innerHTML = renderNodeHtml(isStudio, id, def, { memory: mem, screen, orient });
       updateMemClasses(id, el);
     };
 
@@ -343,12 +426,17 @@ export function StageCanvas({
       const o = LE.get(id);
       const def = lesson.links[id];
       if (!o || !def) return;
-      o.p.setAttribute('d', linkPath(lesson.nodes, def, orient));
+      const d = linkPath(lesson.nodes, def, orient);
+      o.p.setAttribute('d', d);
+      if (o.halo) o.halo.setAttribute('d', d);
+      if (o.flow) o.flow.setAttribute('d', d);
       if (o.t && def.label) {
         const len = o.p.getTotalLength();
         const m = o.p.getPointAtLength(len / 2);
         const po = def.pillOffset ?? [0, def.bend < 0 ? -16 : 16];
-        o.t.innerHTML = pill(def.label, m.x + po[0], m.y + po[1], def.kind);
+        o.t.innerHTML = isStudio
+          ? studioPill(def.label, m.x + po[0], m.y + po[1], def.kind)
+          : pill(def.label, m.x + po[0], m.y + po[1], def.kind);
       }
     };
 
@@ -377,7 +465,7 @@ export function StageCanvas({
       if (!el) {
         const def = lesson.nodes[id];
         el = document.createElementNS(NS, 'g');
-        el.setAttribute('class', `nd ${def.kind}`);
+        el.setAttribute('class', `nd ${def.kind}${isStudio ? ' st-nd' : ''}`);
         el.dataset.id = id;
         el.style.setProperty('--c', `var(--${def.color ?? 'stone'})`);
         const body = document.createElementNS(NS, 'g');
@@ -414,18 +502,30 @@ export function StageCanvas({
       const fresh = !o;
       if (!o) {
         const g = document.createElementNS(NS, 'g');
-        g.setAttribute('class', `lk ${def.kind}`);
+        g.setAttribute('class', `lk ${def.kind}${isStudio ? ' st-lk' : ''}`);
+        let halo: SVGPathElement | null = null;
+        let flow: SVGPathElement | null = null;
+        if (isStudio) {
+          halo = document.createElementNS(NS, 'path');
+          halo.setAttribute('class', 'w-halo');
+          g.appendChild(halo);
+        }
         const p = document.createElementNS(NS, 'path');
         p.setAttribute('class', 'w');
-        p.setAttribute('marker-end', `url(#m-${def.kind})`);
+        p.setAttribute('marker-end', `url(#${isStudio ? 'sm' : 'm'}-${def.kind})`);
         g.appendChild(p);
+        if (isStudio) {
+          flow = document.createElementNS(NS, 'path');
+          flow.setAttribute('class', 'w-flow');
+          g.appendChild(flow);
+        }
         let t: SVGGElement | null = null;
         if (def.label) {
           t = document.createElementNS(NS, 'g');
           g.appendChild(t);
         }
         gL.appendChild(g);
-        o = { g, p, t };
+        o = { g, p, halo, flow, t };
         LE.set(id, o);
       }
       drawLink(id);
@@ -616,15 +716,15 @@ export function StageCanvas({
       runIdRef.current++;
       clock.cancelAll();
     };
-  }, [lesson, stepIndex, replayNonce]);
+  }, [isStudio, lesson, stepIndex, replayNonce]);
 
   return (
-    <div className="stage-box" aria-label="Animated isometric diagram">
+    <div className={`stage-box${isStudio ? ' st-stage' : ''}`} aria-label="Animated isometric diagram">
       <div className="hud">
         {hud.map((m) => (
           <div
-            key={m.label}
-            className="met"
+            key={`${m.label}-${m.value}`}
+            className={`met${isStudio ? ' met-pop' : ''}`}
             style={{ '--t': m.color, '--tc': m.color } as React.CSSProperties}
           >
             <span>
@@ -654,6 +754,7 @@ export function StageCanvas({
         <svg
           ref={svgRef}
           id="stage"
+          className={isStudio ? 'st-svg' : ''}
           viewBox={STAGE_VIEWBOX}
           preserveAspectRatio="xMidYMid meet"
           role="img"

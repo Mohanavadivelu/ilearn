@@ -97,6 +97,7 @@ export const lessonSpecSchema = z.object({
   summary: z.string().min(1),
   durationMin: z.number().int().positive(),
   difficulty: z.enum(['Beginner', 'Intermediate', 'Advanced']),
+  visualStyle: z.enum(['classic', 'studio']).optional(),
   defaultLogTag: z.string().optional(),
   consolePreset: z.object({ title: z.string(), command: z.string() }).optional(),
   nextLessonId: z.string().optional(),

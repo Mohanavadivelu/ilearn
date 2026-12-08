@@ -163,6 +163,7 @@ export interface LessonSpec {
   summary: string;
   durationMin: number;
   difficulty: 'Beginner' | 'Intermediate' | 'Advanced';
+  visualStyle?: 'classic' | 'studio';
   defaultLogTag?: string;
   consolePreset?: {
     title: string;

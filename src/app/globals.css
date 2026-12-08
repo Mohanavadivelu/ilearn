@@ -32,6 +32,15 @@
   --pop-sm:1px 2px 0 var(--ink);
   --card-sh:0 2px 8px light-dark(rgba(40,30,15,.05),rgba(0,0,0,.28));
   --top-h:52px;
+  /* Studio tabletop surface & grounded prop tokens */
+  --st-grid-stroke:light-dark(rgba(96,132,138,.28),rgba(145,212,216,.16));
+  --st-spot-in:light-dark(rgba(255,253,248,.62),rgba(34,70,74,.55));
+  --st-spot-out:light-dark(rgba(182,204,200,0),rgba(12,24,27,0));
+  --st-pad-t1:light-dark(#f8f2e9,#322d26);
+  --st-pad-t2:light-dark(#efe6d8,#27231e);
+  --st-pad-s1:light-dark(#e5dacb,#211e19);
+  --st-pad-s2:light-dark(#d8cab7,#191613);
+  --st-shadow-fill:light-dark(#6b5236,#04080a);
 }
 :root[data-theme=light]{color-scheme:light}
 :root[data-theme=dark]{color-scheme:dark}
@@ -579,6 +588,100 @@ code{
 .tok.up circle{fill:var(--mint-d)}.tok.dn circle{fill:var(--rose-d)}.tok.new circle,.tok.bun circle{fill:var(--lilac-d)}.tok.kill circle{fill:var(--butter-d)}.tok.ipc circle{fill:var(--peach-d)}
 .tok rect{fill:var(--lilac);stroke:var(--ink);stroke-width:1.8}
 .hit .ft{fill:color-mix(in srgb,var(--c) 58%,#fff)}
+
+/* ---------- Studio Tabletop Mode (Lesson 1 realistic surface, props & dynamic animations) ---------- */
+.st-stage{
+  box-shadow:inset 0 1px 0 light-dark(rgba(255,255,255,.7),rgba(255,255,255,.06)),inset 0 -18px 34px light-dark(rgba(74,98,94,.09),rgba(0,0,0,.35));
+}
+.st-shadow{fill:var(--st-shadow-fill)}
+.st-floor-lbl{
+  font-size:9.5px;
+  font-weight:800;
+  letter-spacing:1.5px;
+  fill:var(--mut);
+  opacity:.52;
+  pointer-events:none;
+}
+/* 3D pop-shadow pills */
+.st-pl .pl-sh{fill:var(--ink);opacity:light-dark(.92,.78)}
+.st-pl .pl-bg{fill:var(--sheet);stroke:var(--ink);stroke-width:1.4}
+.st-pl.up .pl-bg{fill:var(--mint-s)}.st-pl.dn .pl-bg{fill:var(--rose)}.st-pl.new .pl-bg,.st-pl.bun .pl-bg{fill:var(--lilac)}.st-pl.kill .pl-bg{fill:var(--butter)}.st-pl.ipc .pl-bg{fill:var(--peach)}
+.st-pl.state .pl-bg{fill:var(--sheet);stroke:var(--ink);stroke-width:1.45}
+.on .st-pl.state .pl-bg{fill:var(--mint);stroke-width:1.9}
+.st-pl.ghost .pl-bg{stroke-dasharray:4 3;fill:var(--panel2)}
+.st-pl.ghost text{fill:var(--rose-d)}
+/* Molded plinth active highlight & pulsing isometric ground rings */
+.st-nd .active-rings{opacity:0;pointer-events:none;transition:opacity .35s}
+.st-nd.on .active-rings{opacity:1}
+.st-nd .spot-base{
+  fill:color-mix(in srgb,var(--mint-d) 16%,transparent);
+  stroke:var(--mint-d);
+  stroke-width:2.2;
+  animation:st-breathe 2.2s ease-in-out infinite;
+}
+.st-nd .spot-wave{
+  fill:none;
+  stroke:var(--mint-d);
+  stroke-width:2.2;
+  transform-box:fill-box;
+  transform-origin:50% 50%;
+  animation:st-spot-loop 2.1s ease-out infinite;
+}
+.st-nd.on .st-outline{stroke-width:2.4}
+.st-nd.on .prop-bob{animation:st-prop-bob 2.4s ease-in-out infinite}
+.st-nd .led-blink{animation:st-led 1.4s ease-in-out infinite}
+.st-nd.hit .st-top{filter:brightness(1.12)}
+.st-nd.gone .st-outline,.st-nd.gone .st-top{stroke-dasharray:5 4}
+@keyframes st-breathe{0%,100%{opacity:.55}50%{opacity:1}}
+@keyframes st-spot-loop{
+  0%{opacity:.85;transform:scale(.88)}
+  75%{opacity:.18}
+  100%{opacity:0;transform:scale(1.34)}
+}
+@keyframes st-prop-bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-3.2px)}}
+@keyframes st-led{0%,100%{opacity:1}50%{opacity:.28}}
+/* Dynamically animated 3-layer links */
+.st-lk path.w-halo{fill:none;stroke:currentColor;stroke-width:7.5;stroke-linecap:round;opacity:.1;transition:opacity .25s,stroke-width .25s}
+.st-lk path.w{fill:none;stroke:currentColor;stroke-width:2.5;stroke-linecap:round;opacity:.82}
+.st-lk path.w-flow{
+  fill:none;
+  stroke:#fff;
+  stroke-opacity:.72;
+  stroke-width:2.2;
+  stroke-linecap:round;
+  stroke-dasharray:5 16;
+  animation:st-flow 1.35s linear infinite;
+  pointer-events:none;
+}
+.st-lk.io path.w-flow,.st-lk.feed path.w-flow{opacity:.38;animation-duration:1.8s}
+.st-lk.hot path.w-halo{opacity:.32;stroke-width:10.5}
+.st-lk.hot path.w{stroke-width:3.6;opacity:1}
+.st-lk.hot path.w-flow{stroke-opacity:.96;stroke-width:2.6;animation-duration:.55s}
+@keyframes st-flow{from{stroke-dashoffset:21}to{stroke-dashoffset:0}}
+/* Arrival ripple bursts when tokens land */
+.st-fx{pointer-events:none}
+.st-fx .fx-ring{
+  fill:none;
+  stroke:var(--mint-d);
+  stroke-width:2.5;
+  transform-box:fill-box;
+  transform-origin:50% 50%;
+  animation:st-fx-pop .76s ease-out forwards;
+}
+.st-fx .fx-ring-2{stroke-width:1.4;animation-delay:.1s}
+.st-fx-dn .fx-ring,.st-fx-kill .fx-ring{stroke:var(--rose-d)}
+.st-fx-bun .fx-ring,.st-fx-new .fx-ring{stroke:var(--lilac-d)}
+.st-fx-ipc .fx-ring{stroke:var(--peach-d)}
+@keyframes st-fx-pop{
+  0%{opacity:.95;transform:scale(.6)}
+  100%{opacity:0;transform:scale(2.8)}
+}
+/* HUD metric flash when values change */
+.met-pop{animation:st-chip-flash .42s cubic-bezier(.22,1,.36,1)}
+@keyframes st-chip-flash{
+  0%{transform:translateY(-2px);box-shadow:0 0 0 3px color-mix(in srgb,var(--t,var(--mint-d)) 35%,transparent)}
+  100%{transform:translateY(0);box-shadow:0 2px 6px rgba(0,0,0,.06)}
+}
 
 /* ---------- Command Palette ---------- */
 .modal-bg{position:fixed;inset:0;z-index:100;background:rgba(15,12,8,.46);backdrop-filter:blur(4px);display:none;align-items:flex-start;justify-content:center;padding:10vh 16px 16px}

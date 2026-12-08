@@ -6,6 +6,8 @@ const NS = 'http://www.w3.org/2000/svg';
 export interface LinkElements {
   g: SVGGElement;
   p: SVGPathElement;
+  flow?: SVGPathElement | null;
+  halo?: SVGPathElement | null;
   t: SVGGElement | null;
 }
 
@@ -17,6 +19,7 @@ interface PendingTimer {
 interface ActiveTravel {
   o: LinkElements;
   rev: boolean;
+  cls: LinkKind | 'bun';
   t0: number;
   dur: number;
   el: SVGGElement;
@@ -46,6 +49,7 @@ export class StageClock {
   constructor(
     private getParticlesLayer: () => SVGGElement | null,
     private getLinkElement: (id: string) => LinkElements | undefined,
+    private onArrive?: (x: number, y: number, cls: LinkKind | 'bun') => void,
   ) {}
 
   public start(reducedMotion: boolean) {
@@ -96,6 +100,7 @@ export class StageClock {
       this.travels.push({
         o,
         rev,
+        cls,
         t0: this.time,
         dur: clamp(len * 5.0, 680, 1450) / this.speed,
         el,
@@ -139,6 +144,7 @@ export class StageClock {
       if (t >= 1) {
         this.travels.splice(i, 1);
         tv.el.remove();
+        this.onArrive?.(q.x, q.y, tv.cls);
         const g = tv.o.g;
         setTimeout(() => g.classList.remove('hot'), 360);
         tv.resolve();

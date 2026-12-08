@@ -14,6 +14,7 @@ export const activityLifecycleLesson: LessonSpec = {
     'Follow one activity as the user launches, leaves, rotates and loses your app: which callbacks fire, in what order, and what survives.',
   durationMin: 9,
   difficulty: 'Beginner',
+  visualStyle: 'studio',
   defaultLogTag: 'MainActivity',
   consolePreset: {
     title: 'Logcat',
