@@ -6,6 +6,7 @@ const NS = 'http://www.w3.org/2000/svg';
 export interface LinkElements {
   g: SVGGElement;
   p: SVGPathElement;
+  shadow?: SVGPathElement | null;
   flow?: SVGPathElement | null;
   halo?: SVGPathElement | null;
   t: SVGGElement | null;
@@ -23,6 +24,7 @@ interface ActiveTravel {
   t0: number;
   dur: number;
   el: SVGGElement;
+  trails: SVGCircleElement[];
   resolve: () => void;
 }
 
@@ -90,20 +92,30 @@ export class StageClock {
     return new Promise((resolve) => {
       const len = o.p.getTotalLength();
       o.g.classList.add('hot');
+      const trails: SVGCircleElement[] = [];
+      for (let ti = 0; ti < 3; ti++) {
+        const tr = document.createElementNS(NS, 'circle');
+        tr.setAttribute('class', `tok-trail ${cls}`);
+        tr.setAttribute('r', String(4.6 - ti * 1.1));
+        tr.setAttribute('opacity', '0');
+        layer.appendChild(tr);
+        trails.push(tr);
+      }
       const el = document.createElementNS(NS, 'g');
       el.setAttribute('class', `tok ${cls}`);
       el.innerHTML =
         cls === 'bun'
-          ? '<rect x="-7" y="-7" width="14" height="14" rx="3.5" transform="rotate(45)"/>'
-          : '<circle class="halo" r="13"/><circle r="7"/>';
+          ? '<circle class="halo" r="14"/><rect x="-7" y="-7" width="14" height="14" rx="3.5" transform="rotate(45)"/>'
+          : '<circle class="halo" r="14.5"/><circle class="core" r="6.8"/><circle class="spark" r="2.4"/>';
       layer.appendChild(el);
       this.travels.push({
         o,
         rev,
         cls,
         t0: this.time,
-        dur: clamp(len * 5.0, 680, 1450) / this.speed,
+        dur: clamp(len * 4.8, 640, 1280) / this.speed,
         el,
+        trails,
         resolve,
       });
     });
@@ -117,6 +129,7 @@ export class StageClock {
     this.timers.splice(0).forEach((t) => t.resolve());
     this.travels.splice(0).forEach((t) => {
       t.el.remove();
+      t.trails.forEach((tr) => tr.remove());
       t.o.g.classList.remove('hot');
       t.resolve();
     });
@@ -139,14 +152,31 @@ export class StageClock {
       const t = Math.min(1, (this.time - tv.t0) / tv.dur);
       const e = t < 0.5 ? 4 * t * t * t : 1 - (2 - 2 * t) ** 3 / 2;
       const len = tv.o.p.getTotalLength();
-      const q = tv.o.p.getPointAtLength((tv.rev ? 1 - e : e) * len);
+      const frac = tv.rev ? 1 - e : e;
+      const q = tv.o.p.getPointAtLength(frac * len);
       tv.el.setAttribute('transform', `translate(${q.x.toFixed(1)},${q.y.toFixed(1)})`);
+      for (let ti = 0; ti < tv.trails.length; ti++) {
+        const lag = (ti + 1) * 0.048;
+        const te = Math.max(0, e - lag);
+        const tr = tv.trails[ti];
+        if (te <= 0.01) {
+          tr.setAttribute('opacity', '0');
+        } else {
+          const tf = tv.rev ? 1 - te : te;
+          const tq = tv.o.p.getPointAtLength(tf * len);
+          tr.setAttribute('cx', tq.x.toFixed(1));
+          tr.setAttribute('cy', tq.y.toFixed(1));
+          tr.setAttribute('opacity', String((0.55 - ti * 0.16) * (1 - t * 0.35)));
+        }
+      }
       if (t >= 1) {
         this.travels.splice(i, 1);
         tv.el.remove();
+        tv.trails.forEach((tr) => tr.remove());
+        tv.o.g.classList.add('done');
         this.onArrive?.(q.x, q.y, tv.cls);
         const g = tv.o.g;
-        setTimeout(() => g.classList.remove('hot'), 360);
+        setTimeout(() => g.classList.remove('hot'), 420);
         tv.resolve();
       }
     }
@@ -159,8 +189,12 @@ export class StageClock {
           f.acc -= 1;
           const o = this.getLinkElement(f.linkId);
           if (!o) continue;
+          const len = o.p.getTotalLength();
+          const startPt = o.p.getPointAtLength(f.rev ? len : 0);
           const el = document.createElementNS(NS, 'circle');
           el.setAttribute('r', '4.5');
+          el.setAttribute('cx', startPt.x.toFixed(1));
+          el.setAttribute('cy', startPt.y.toFixed(1));
           el.setAttribute('class', `pk ${f.cls}`);
           layer.insertBefore(el, layer.firstChild);
           this.packets.push({

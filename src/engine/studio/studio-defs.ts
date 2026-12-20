@@ -37,26 +37,26 @@ export function buildStudioDefs(): string {
     .join('');
 
   return (
-    // Crisp 2:1 isometric diamond grid + studio spotlight elliptical mask
-    `<pattern id="st-grid" width="${ISO_U}" height="${ISO_U / 2}" patternUnits="userSpaceOnUse">` +
-    `<path d="M0 ${ISO_U / 4}L${ISO_U / 2} 0L${ISO_U} ${ISO_U / 4}L${ISO_U / 2} ${ISO_U / 2}Z" fill="none" stroke="var(--st-grid-stroke)" stroke-width=".85"/>` +
+    // Crisp 2:1 isometric diamond grid (28x14 architectural scale) + studio spotlight elliptical mask
+    `<pattern id="st-grid" width="28" height="14" patternUnits="userSpaceOnUse">` +
+    `<path d="M0 7L14 0L28 7L14 14Z" fill="none" stroke="var(--st-grid-stroke)" stroke-width=".85"/>` +
     `</pattern>` +
-    `<radialGradient id="st-grid-fade" cx="50%" cy="50%" r="54%" gradientTransform="translate(0 .14) scale(1 .72)">` +
+    `<radialGradient id="st-grid-fade" cx="50%" cy="50%" r="58%" gradientTransform="translate(0 .10) scale(1 .78)">` +
     `<stop offset="0%" stop-color="#fff" stop-opacity="1"/>` +
-    `<stop offset="48%" stop-color="#fff" stop-opacity=".92"/>` +
-    `<stop offset="82%" stop-color="#fff" stop-opacity=".28"/>` +
+    `<stop offset="56%" stop-color="#fff" stop-opacity=".95"/>` +
+    `<stop offset="86%" stop-color="#fff" stop-opacity=".35"/>` +
     `<stop offset="100%" stop-color="#fff" stop-opacity="0"/>` +
     `</radialGradient>` +
     `<mask id="st-grid-mask"><rect x="0" y="-28" width="960" height="526" fill="url(#st-grid-fade)"/></mask>` +
     // Subtle studio overhead pool of light
-    `<radialGradient id="st-spotlight" cx="50%" cy="46%" r="56%">` +
+    `<radialGradient id="st-spotlight" cx="50%" cy="46%" r="60%">` +
     `<stop offset="0%" style="stop-color:var(--st-spot-in)" stop-opacity="1"/>` +
     `<stop offset="100%" style="stop-color:var(--st-spot-out)" stop-opacity="0"/>` +
     `</radialGradient>` +
-    // Warm blurred contact shadow filters (lg for tall blocks, md for cylinders/objects, sm for top cushion)
-    `<filter id="st-blur-lg" x="-45%" y="-45%" width="190%" height="190%"><feGaussianBlur stdDeviation="5.5"/></filter>` +
+    // Warm blurred contact shadow filters (lg for cast shadows, md for cylinders/wires, sm for tight contact occlusion)
+    `<filter id="st-blur-lg" x="-45%" y="-45%" width="190%" height="190%"><feGaussianBlur stdDeviation="6.2"/></filter>` +
     `<filter id="st-blur-md" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="3.4"/></filter>` +
-    `<filter id="st-blur-sm" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="2.0"/></filter>` +
+    `<filter id="st-blur-sm" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="1.8"/></filter>` +
     // Cylindrical specular sheen (for ViewModel capsule / vaulted memory objects)
     `<linearGradient id="st-cyl-sheen" x1="0" y1="0" x2="1" y2="0">` +
     `<stop offset="0%" stop-color="#fff" stop-opacity="0"/>` +

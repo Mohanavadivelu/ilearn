@@ -175,7 +175,13 @@ function renderStudioFloorZones(lessonId: string, layout: StepSpec['layout']): s
   if (lessonId === 'activity-lifecycle' || lessonId === 'fragment-lifecycle') {
     return (
       `<g class="st-floor-zones">` +
-      `<text class="st-floor-lbl" transform="matrix(1 .5 -1 .5 752 430)">DEVICE PAD</text>` +
+      // Architectural drafting surface mat under Process & Heap Memory (top deck)
+      `<rect class="st-zone-mat" x="48" y="48" width="600" height="150" rx="18"/>` +
+      `<text class="st-zone-tag" x="64" y="66">PROCESS &amp; HEAP MEMORY</text>` +
+      // Architectural runway surface mat under Lifecycle Pipeline (lower track)
+      `<rect class="st-zone-mat st-zone-mat--track" x="104" y="242" width="618" height="190" rx="18"/>` +
+      `<line class="st-track-rail" x1="176" y1="331" x2="640" y2="331"/>` +
+      `<text class="st-zone-tag" x="120" y="420">LIFECYCLE PIPELINE</text>` +
       `</g>`
     );
   }
@@ -311,19 +317,19 @@ export function StageCanvas({
     gPRef.current = gP;
     gFxRef.current = gFx;
 
-    const handleOver = (e: PointerEvent) => {
+    const handleMove = (e: PointerEvent) => {
       const target = e.target as Element | null;
       const nd = target?.closest('.nd') as SVGGElement | null;
-      if (!nd?.dataset.id) return;
+      if (!nd?.dataset.id) {
+        setTip(null);
+        return;
+      }
       const def = lesson.nodes[nd.dataset.id];
       if (def?.tooltip) setTip(def.tooltip);
     };
-    const handleOut = (e: PointerEvent) => {
-      const rel = e.relatedTarget as Element | null;
-      if (!rel || !rel.closest('.nd')) setTip(null);
-    };
-    gN.addEventListener('pointerover', handleOver);
-    gN.addEventListener('pointerout', handleOut);
+    const handleLeave = () => setTip(null);
+    svg.addEventListener('pointermove', handleMove);
+    svg.addEventListener('pointerleave', handleLeave);
 
     const spawnArrivalFx = (x: number, y: number, cls: LinkKind | 'bun') => {
       if (!isStudio || !gFxRef.current) return;
@@ -331,10 +337,10 @@ export function StageCanvas({
       fx.setAttribute('class', `st-fx st-fx-${cls}`);
       fx.setAttribute('transform', `translate(${x.toFixed(1)},${y.toFixed(1)})`);
       fx.innerHTML =
-        `<circle class="fx-ring" r="6.5"/>` +
-        `<circle class="fx-ring fx-ring-2" r="4.5"/>`;
+        `<path class="fx-ring" d="M0 -8 L15 0 L0 8 L-15 0 Z"/>` +
+        `<circle class="fx-ring fx-ring-2" r="5"/>`;
       gFxRef.current.appendChild(fx);
-      setTimeout(() => fx.remove(), 800);
+      setTimeout(() => fx.remove(), 820);
     };
 
     const clock = new StageClock(
@@ -347,8 +353,8 @@ export function StageCanvas({
     clockRef.current = clock;
 
     return () => {
-      gN.removeEventListener('pointerover', handleOver);
-      gN.removeEventListener('pointerout', handleOut);
+      svg.removeEventListener('pointermove', handleMove);
+      svg.removeEventListener('pointerleave', handleLeave);
       clock.stop();
       clockRef.current = null;
       nodeElsRef.current.clear();
@@ -441,6 +447,7 @@ export function StageCanvas({
       if (!o || !def) return;
       const d = linkPath(lesson.nodes, def, orient);
       o.p.setAttribute('d', d);
+      if (o.shadow) o.shadow.setAttribute('d', d);
       if (o.halo) o.halo.setAttribute('d', d);
       if (o.flow) o.flow.setAttribute('d', d);
       if (o.t && def.label) {
@@ -516,9 +523,13 @@ export function StageCanvas({
       if (!o) {
         const g = document.createElementNS(NS, 'g');
         g.setAttribute('class', `lk ${def.kind}${isStudio ? ' st-lk' : ''}`);
+        let shadow: SVGPathElement | null = null;
         let halo: SVGPathElement | null = null;
         let flow: SVGPathElement | null = null;
         if (isStudio) {
+          shadow = document.createElementNS(NS, 'path');
+          shadow.setAttribute('class', 'w-shadow');
+          g.appendChild(shadow);
           halo = document.createElementNS(NS, 'path');
           halo.setAttribute('class', 'w-halo');
           g.appendChild(halo);
@@ -535,12 +546,16 @@ export function StageCanvas({
         let t: SVGGElement | null = null;
         if (def.label) {
           t = document.createElementNS(NS, 'g');
+          t.setAttribute('class', 'lk-pill');
           g.appendChild(t);
         }
         gL.appendChild(g);
-        o = { g, p, halo, flow, t };
+        o = { g, p, shadow, halo, flow, t };
         LE.set(id, o);
       }
+      // Reset link traversal state on each step/replay
+      o.g.classList.remove('done', 'hot');
+      if (st.id === 'recap') o.g.classList.add('done');
       drawLink(id);
       if (fresh && animateEntrance) {
         const solid = ['up', 'dn', 'ipc'].includes(def.kind);
@@ -572,15 +587,37 @@ export function StageCanvas({
       else setHud(buildLifeHud(lesson, curState));
     };
 
+    const visitedBlocks = new Set<string>([st.initialState]);
+    if (st.id === 'recap') {
+      for (const id of st.nodes) visitedBlocks.add(id);
+    }
+
     const applyFlows = () => {
-      clock.setFlows(activeFlows ?? getDefaultFlows(st, curState));
+      const flows = activeFlows ?? getDefaultFlows(st, curState);
+      clock.setFlows(flows);
+      // Illuminate active streaming links (e.g., io during STARTED/RESUMED)
+      const streamingIds = new Set(flows.map((f) => f.linkId));
+      for (const [lid, lo] of LE.entries()) {
+        lo.g.classList.toggle('streaming', streamingIds.has(lid));
+      }
     };
 
-    const setState = (nextState: string) => {
+    const setState = (nextState: string, triggerLand = false) => {
       curState = nextState;
+      visitedBlocks.add(nextState);
       for (const [id, el] of NE.entries()) {
         if (lesson.nodes[id]?.kind === 'block') {
-          el.classList.toggle('on', isHighlightedBlock(id));
+          const isOn = isHighlightedBlock(id);
+          const isVis = visitedBlocks.has(id);
+          el.classList.toggle('on', isOn);
+          el.classList.toggle('visited', isVis);
+          el.classList.toggle('pending', !isVis && !isOn && st.id !== 'recap');
+          if (triggerLand && id === nextState) {
+            el.classList.remove('land');
+            void el.getBBox();
+            el.classList.add('land');
+            setTimeout(() => el.classList.remove('land'), 620);
+          }
         }
       }
       if (st.layout === 'int' && !customHud) {
@@ -677,17 +714,18 @@ export function StageCanvas({
         if (myRun !== runIdRef.current) return;
       }
       if (it.packetLink) {
-        await clock.travel(it.packetLink, Boolean(it.packetRev), 'bun');
+        const pKind = lesson.links[it.packetLink]?.kind ?? 'bun';
+        await clock.travel(it.packetLink, Boolean(it.packetRev), pKind === 'bun' ? 'bun' : pKind);
         if (myRun !== runIdRef.current) return;
       }
       if (it.link) {
         const lk = lesson.links[it.link];
         await clock.travel(it.link, false, lk.kind);
         if (myRun !== runIdRef.current) return;
-        if (lesson.states[lk.b] || st.layout === 'custom') setState(lk.b);
-        else if (lesson.nodes[lk.b]?.kind === 'block') hitNode(lk.b);
+        if (lesson.states[lk.b] || st.layout === 'custom') setState(lk.b, true);
+        else if (lesson.nodes[lk.b]?.kind === 'block' || lesson.nodes[lk.b]?.kind === 'slab') hitNode(lk.b);
       }
-      if (it.activateNode) setState(it.activateNode);
+      if (it.activateNode) setState(it.activateNode, true);
       if (it.screen) setScreen(it.screen);
       if (it.memory) setMemory(it.memory);
       if (it.callbacks) {

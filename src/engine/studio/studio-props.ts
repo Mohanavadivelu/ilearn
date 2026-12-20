@@ -1,4 +1,4 @@
-import { dims, ISO_U, phoneDims, poly, type Pt } from '../iso-math';
+import { dims, ISO_U, phoneDims, type Pt } from '../iso-math';
 import type { ColorTone, MemoryMap, NodeDef, PhoneOrientation, PhoneScreen } from '../types';
 import { roundedDiamondPath, roundedPlinthGeometry, studioPill } from './studio-math';
 
@@ -17,9 +17,11 @@ function renderMoldedPlinth(
   opts: { shadowDy?: number; includeActiveRing?: boolean; isSlab?: boolean } = {},
 ) {
   const g = roundedPlinthGeometry(a, b, h, opts.isSlab ? 0.11 : 0.17);
-  const shDy = opts.shadowDy ?? (opts.isSlab ? 6 : 8.5);
-  const shOp = opts.isSlab ? 0.18 : 0.25;
-  const strokeW = opts.isSlab ? 1.55 : 1.85;
+  const shDy = opts.shadowDy ?? (opts.isSlab ? 7 : 10);
+  const shDx = opts.isSlab ? 3 : 5;
+  const shOp = opts.isSlab ? 0.24 : 0.30;
+  const aoOp = opts.isSlab ? 0.22 : 0.32;
+  const strokeW = opts.isSlab ? 1.6 : 1.85;
 
   let s = '';
   if (opts.includeActiveRing) {
@@ -29,13 +31,15 @@ function renderMoldedPlinth(
       `<path class="spot-wave" d="${g.activeRingPath}"/>` +
       `</g>`;
   }
-  s += `<path class="st-shadow" d="${g.baseFootprint}" transform="translate(0 ${shDy})" opacity="${shOp}" filter="url(#st-blur-lg)"/>`;
+  // Directional soft cast shadow + tight ambient-occlusion contact shadow so component sits firmly on the real surface
+  s += `<path class="st-shadow" d="${g.baseFootprint}" transform="translate(${shDx} ${shDy})" opacity="${shOp}" filter="url(#st-blur-lg)"/>`;
+  s += `<path class="st-shadow" d="${g.baseFootprint}" transform="translate(0 2.5)" opacity="${aoOp}" filter="url(#st-blur-sm)"/>`;
   s += `<path class="st-side" d="${g.sideBody}" fill="url(#st-side-${tone})"/>`;
-  s += `<path d="${g.rightShade}" fill="#3a2a14" opacity=".08"/>`;
+  s += `<path d="${g.rightShade}" fill="#3a2a14" opacity=".10"/>`;
   s += `<path class="st-top" d="${g.topFace}" fill="url(#st-top-${tone})"/>`;
-  s += `<path d="${g.topHighlight}" fill="#fff" opacity=".24" filter="url(#st-blur-sm)"/>`;
-  s += `<path d="${g.frontLip}" fill="none" stroke="#fff" stroke-opacity=".78" stroke-width="1.65" stroke-linecap="round" transform="translate(0 1.2)"/>`;
-  s += `<path d="${g.frontLip}" fill="none" stroke="#4a351c" stroke-opacity=".09" stroke-width="2.4" stroke-linecap="round" transform="translate(0 3.2)"/>`;
+  s += `<path d="${g.topHighlight}" fill="#fff" opacity=".26" filter="url(#st-blur-sm)"/>`;
+  s += `<path d="${g.frontLip}" fill="none" stroke="#fff" stroke-opacity=".82" stroke-width="1.65" stroke-linecap="round" transform="translate(0 1.2)"/>`;
+  s += `<path d="${g.frontLip}" fill="none" stroke="#4a351c" stroke-opacity=".11" stroke-width="2.4" stroke-linecap="round" transform="translate(0 3.2)"/>`;
   s += `<path class="st-outline" d="${g.outerSilhouette}" fill="none" stroke="var(--ink)" stroke-width="${strokeW}" stroke-linejoin="round"/>`;
 
   return { s, g };
@@ -406,8 +410,22 @@ export function renderStudioSlab(id: string, node: NodeDef, memory: MemoryMap): 
 
   const isSouth = node.labelPos === 's';
   const isSW = node.labelPos === 'sw';
-  const mx = isSouth ? g.S[0] : isSW ? (g.W[0] + g.S[0]) / 2 - 10 : (g.W[0] + g.S[0]) / 2 - 12;
-  const my = isSouth ? g.S[1] + 18 : isSW ? (g.W[1] + g.S[1]) / 2 + 19 : (g.W[1] + g.S[1]) / 2 + 18;
+  const mx =
+    id === 'app'
+      ? g.E[0] - 6
+      : isSouth
+        ? g.S[0]
+        : isSW
+          ? (g.W[0] + g.S[0]) / 2 - 14
+          : (g.W[0] + g.S[0]) / 2 - 22;
+  const my =
+    id === 'app'
+      ? g.E[1] + 12
+      : isSouth
+        ? g.S[1] + 18
+        : isSW
+          ? (g.W[1] + g.S[1]) / 2 + 19
+          : (g.W[1] + g.S[1]) / 2 + 17;
   if (label) s += studioPill(label, mx, my, isGhost ? 'ghost' : '');
   return s;
 }
@@ -501,23 +519,28 @@ export function renderStudioPhone(screen: PhoneScreen, orient: PhoneOrientation)
   const d = phoneDims(orient);
   const wp = d.wp * ISO_U;
   const hp = d.hp * ISO_U;
-  const t = 0.22 * ISO_U;
+  const t = 0.24 * ISO_U;
 
-  const padA = orient === 'p' ? 1.12 : 1.78;
-  const padB = orient === 'p' ? 0.92 : 1.05;
-  const padG = roundedPlinthGeometry(padA, padB, 0.2, 0.16);
+  // Molded warm stone dock centered cleanly underneath the phone base
+  const padA = orient === 'p' ? 1.15 : 1.85;
+  const padB = orient === 'p' ? 0.92 : 1.08;
+  const padG = roundedPlinthGeometry(padA, padB, 0.22, 0.18);
   let s = '';
-  s += `<g transform="translate(8 14)">`;
-  s += `<path class="st-shadow" d="${padG.baseFootprint}" transform="translate(0 6)" opacity=".22" filter="url(#st-blur-lg)"/>`;
+  s += `<g transform="translate(6 12)">`;
+  s += `<path class="st-shadow" d="${padG.baseFootprint}" transform="translate(5 9)" opacity=".30" filter="url(#st-blur-lg)"/>`;
+  s += `<path class="st-shadow" d="${padG.baseFootprint}" transform="translate(0 2.5)" opacity=".28" filter="url(#st-blur-sm)"/>`;
   s += `<path d="${padG.sideBody}" fill="url(#st-pad-side)"/>`;
-  s += `<path d="${padG.rightShade}" fill="#3a2a14" opacity=".06"/>`;
+  s += `<path d="${padG.rightShade}" fill="#3a2a14" opacity=".09"/>`;
   s += `<path d="${padG.topFace}" fill="url(#st-pad-top)"/>`;
-  s += `<path d="${padG.topHighlight}" fill="#fff" opacity=".24" filter="url(#st-blur-sm)"/>`;
-  s += `<path d="${padG.frontLip}" fill="none" stroke="#fff" stroke-opacity=".78" stroke-width="1.5" stroke-linecap="round" transform="translate(0 1.2)"/>`;
-  s += `<path d="${padG.outerSilhouette}" fill="none" stroke="var(--ink)" stroke-width="1.5" stroke-linejoin="round"/>`;
+  s += `<path d="${padG.topHighlight}" fill="#fff" opacity=".28" filter="url(#st-blur-sm)"/>`;
+  s += `<path d="${padG.frontLip}" fill="none" stroke="#fff" stroke-opacity=".82" stroke-width="1.5" stroke-linecap="round" transform="translate(0 1.2)"/>`;
+  s += `<path d="${padG.outerSilhouette}" fill="none" stroke="var(--ink)" stroke-width="1.6" stroke-linejoin="round"/>`;
+  // Recessed dock groove where the phone sits physically seated
+  s += `<ellipse cx="0" cy="-7" rx="${f(wp * 0.44)}" ry="${f(wp * 0.14)}" fill="#4a351c" opacity=".16"/>`;
   s += `</g>`;
 
-  s += `<ellipse class="st-shadow" cx="${f(ISO_U * 0.22)}" cy="${f(ISO_U * 0.16)}" rx="${f(wp * 0.62)}" ry="${f(wp * 0.22)}" opacity=".28" filter="url(#st-blur-md)"/>`;
+  // Contact shadow of phone chassis on dock surface
+  s += `<ellipse class="st-shadow" cx="${f(ISO_U * 0.14)}" cy="${f(ISO_U * 0.08)}" rx="${f(wp * 0.56)}" ry="${f(wp * 0.18)}" opacity=".34" filter="url(#st-blur-sm)"/>`;
 
   const BL: Pt = [-wp / 2, -wp / 4];
   const TL: Pt = [BL[0], BL[1] - hp];
@@ -526,11 +549,14 @@ export function renderStudioPhone(screen: PhoneScreen, orient: PhoneOrientation)
   const k: Pt = [t, -t / 2];
   const add = (p: Pt): Pt => [p[0] + k[0], p[1] + k[1]];
 
-  s += `<g style="--c:#3d3730">${poly([TR, add(TR), add(BR), BR], 'fr')}${poly([TL, add(TL), add(TR), TR], 'ft')}</g>`;
+  // Sleek dark slate 3D phone chassis
+  s += `<polygon points="${f(TR[0])},${f(TR[1])} ${f(add(TR)[0])},${f(add(TR)[1])} ${f(add(BR)[0])},${f(add(BR)[1])} ${f(BR[0])},${f(BR[1])}" fill="#1d222b" stroke="var(--ink)" stroke-width="1.5" stroke-linejoin="round"/>`;
+  s += `<polygon points="${f(TL[0])},${f(TL[1])} ${f(add(TL)[0])},${f(add(TL)[1])} ${f(add(TR)[0])},${f(add(TR)[1])} ${f(TR[0])},${f(TR[1])}" fill="#4a5263" stroke="var(--ink)" stroke-width="1.5" stroke-linejoin="round"/>`;
+  // Live skewed display screen
   s += `<g transform="matrix(${(wp / d.PW).toFixed(4)} ${(wp / 2 / d.PW).toFixed(4)} 0 ${(hp / d.PH).toFixed(4)} ${f(TL[0])} ${f(TL[1])})">${renderStudioScreen(screen, orient)}</g>`;
-  s += poly([TL, TR, BR, BL], '').replace(
-    '<polygon class=""',
-    '<polygon fill="none" stroke="var(--ink)" stroke-width="1.9" stroke-linejoin="round"',
-  );
+  // Crisp outer front bezel frame
+  s += `<polygon points="${f(TL[0])},${f(TL[1])} ${f(TR[0])},${f(TR[1])} ${f(BR[0])},${f(BR[1])} ${f(BL[0])},${f(BL[1])}" fill="none" stroke="var(--ink)" stroke-width="2" stroke-linejoin="round"/>`;
+  // Grounded pill label below dock
+  s += studioPill(orient === 'p' ? 'Device' : 'Device · landscape', 6, padG.S[1] + 24, '');
   return s;
 }

@@ -3,7 +3,7 @@ import type { LinkDef, MemoryMap, NodeDef, StatePreset } from '@/engine/types';
 export const activityNodes: Record<string, NodeDef> = {
   sys: {
     kind: 'slab',
-    at: [0.155, 0.295],
+    at: [0.155, 0.29],
     a: 1.15,
     b: 0.74,
     color: 'butter',
@@ -14,7 +14,7 @@ export const activityNodes: Record<string, NodeDef> = {
   },
   app: {
     kind: 'slab',
-    at: [0.495, 0.295],
+    at: [0.51, 0.28],
     a: 2.35,
     b: 0.92,
     color: 'sky',
@@ -275,17 +275,19 @@ export const activityNodes: Record<string, NodeDef> = {
 };
 
 export const activityLinks: Record<string, LinkDef> = {
-  up1: { a: 'init', ap: 'top', b: 'created', bp: 'top', bend: -38, kind: 'up', label: 'onCreate()', pillOffset: [0, -15] },
-  up2: { a: 'created', ap: 'top', b: 'started', bp: 'top', bend: -38, kind: 'up', label: 'onStart()', pillOffset: [0, -15] },
-  up3: { a: 'started', ap: 'top', b: 'resumed', bp: 'top', bend: -38, kind: 'up', label: 'onResume()', pillOffset: [0, -15] },
-  dn1: { a: 'resumed', ap: 'left', b: 'started', bp: 'right', bend: 56, kind: 'dn', label: 'onPause()', pillOffset: [0, 18] },
-  dn2: { a: 'started', ap: 'left', b: 'created', bp: 'right', bend: 56, kind: 'dn', label: 'onStop()', pillOffset: [0, 18] },
-  destroy: { a: 'created', ap: 'left', b: 'destroyed', bp: 'right', bend: 18, kind: 'dn', label: 'onDestroy()', pillOffset: [18, 16] },
-  recreate: { a: 'destroyed', ap: 'top', b: 'init', bp: 'left', bend: -30, kind: 'new' },
-  kill: { a: 'created', ap: 'left', b: 'killed', bp: 'right', bend: 18, kind: 'kill', label: 'no callback', pillOffset: [18, 16] },
-  relaunch: { a: 'killed', ap: 'top', b: 'init', bp: 'left', bend: -30, kind: 'new' },
-  io: { a: 'phone', ap: 'edge', b: 'resumed', bp: 'right', bend: -22, kind: 'io' },
-  save: { a: 'oAct', ap: 'top', b: 'oBun', bp: 'top', bend: -16, kind: 'bun' },
+  launchIpc: { a: 'sys', ap: 'right', b: 'app', bp: 'left', bend: -14, kind: 'ipc', label: 'START', pillOffset: [0, -14] },
+  alloc: { a: 'oAct', ap: 'front', b: 'created', bp: 'top', bend: -22, kind: 'new' },
+  up1: { a: 'init', ap: 'top', b: 'created', bp: 'top', bend: -24, kind: 'up', label: 'onCreate()', pillOffset: [0, -14] },
+  up2: { a: 'created', ap: 'top', b: 'started', bp: 'top', bend: -24, kind: 'up', label: 'onStart()', pillOffset: [0, -14] },
+  up3: { a: 'started', ap: 'top', b: 'resumed', bp: 'top', bend: -24, kind: 'up', label: 'onResume()', pillOffset: [0, -14] },
+  dn1: { a: 'resumed', ap: 'left', b: 'started', bp: 'right', bend: 14, kind: 'dn', label: 'onPause()', pillOffset: [0, 15] },
+  dn2: { a: 'started', ap: 'left', b: 'created', bp: 'right', bend: 14, kind: 'dn', label: 'onStop()', pillOffset: [0, 15] },
+  destroy: { a: 'created', ap: 'left', b: 'destroyed', bp: 'right', bend: 16, kind: 'dn', label: 'onDestroy()', pillOffset: [18, 15] },
+  recreate: { a: 'destroyed', ap: 'top', b: 'init', bp: 'left', bend: -24, kind: 'new' },
+  kill: { a: 'created', ap: 'left', b: 'killed', bp: 'right', bend: 16, kind: 'kill', label: 'no callback', pillOffset: [18, 15] },
+  relaunch: { a: 'killed', ap: 'top', b: 'init', bp: 'left', bend: -24, kind: 'new' },
+  io: { a: 'phone', ap: 'edge', b: 'resumed', bp: 'right', bend: -14, kind: 'io' },
+  save: { a: 'oAct', ap: 'left', b: 'oBun', bp: 'right', bend: -14, kind: 'bun' },
   ipc: { a: 'atms', ap: 'right', b: 'binder', bp: 'left', bend: -26, kind: 'ipc', label: 'Binder IPC', pillOffset: [0, -16] },
   post: { a: 'binder', ap: 'top', b: 'looper', bp: 'left', bend: -24, kind: 'up', label: 'post()', pillOffset: [-28, -14] },
   disp: { a: 'looper', ap: 'right', b: 'exec', bp: 'top', bend: -22, kind: 'up', label: 'dispatch', pillOffset: [14, -15] },
@@ -304,6 +306,7 @@ export const activityStates: Record<string, StatePreset> = {
 };
 
 export const LIFE_NODES = ['sys', 'app', 'oBun', 'oAct', 'oVm', 'init', 'created', 'started', 'resumed', 'phone'];
+export const LAUNCH_LINKS = ['launchIpc', 'alloc', 'up1', 'up2', 'up3', 'dn1', 'dn2', 'io'];
 export const LIFE_LINKS = ['up1', 'up2', 'up3', 'dn1', 'dn2', 'io', 'save'];
 export const INT_NODES = ['iSys', 'atms', 'iApp', 'binder', 'looper', 'exec', 'act', 'vsync', 'input'];
 export const INT_LINKS = ['ipc', 'post', 'disp', 'call', 'vs', 'inp'];

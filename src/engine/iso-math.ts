@@ -107,8 +107,8 @@ export function port(
     const d = phoneDims(orient);
     if (p === 'edge') {
       return [
-        A[0] - (d.wp / 2) * ISO_U,
-        A[1] - (d.wp / 4) * ISO_U - d.hp * ISO_U * 0.6,
+        A[0] - (d.wp / 2) * ISO_U - 4,
+        A[1] - (d.wp / 4) * ISO_U - d.hp * ISO_U * 0.52,
       ];
     }
     return [A[0], A[1] - (d.hp * ISO_U) / 2];
@@ -117,10 +117,24 @@ export function port(
   const a = a0 * ISO_U;
   const b = b0 * ISO_U;
   const h = h0 * ISO_U;
-  if (p === 'top') return [A[0], A[1] - h];
-  if (p === 'front') return [A[0] + (a - b), A[1] + (a + b) / 2 - h / 2];
-  if (p === 'left') return [A[0] - b, A[1] + b / 2 - h / 2];
-  if (p === 'right') return [A[0] + a, A[1] + a / 2 - h / 2];
+  if (n.kind === 'slab') {
+    if (p === 'right') return [A[0] + (a + b) * 0.85, A[1] + ((a - b) / 2) * 0.85 - h];
+    if (p === 'left') return [A[0] - (a + b) * 0.85, A[1] + ((b - a) / 2) * 0.85 - h];
+    if (p === 'front') return [A[0] + (a - b) * 0.8, A[1] + ((a + b) / 2) * 0.8 - h];
+    if (p === 'top') return [A[0], A[1] - h];
+    return A;
+  }
+  if (n.kind === 'obj') {
+    if (p === 'right') return [A[0] + (a + b) * 0.95, A[1] - h * 0.45];
+    if (p === 'left') return [A[0] - (a + b) * 0.95, A[1] - h * 0.45];
+    if (p === 'front') return [A[0], A[1] + (a + b) * 0.45];
+    if (p === 'top') return [A[0], A[1] - h - 10];
+    return A;
+  }
+  if (p === 'top') return [A[0], A[1] - h - 18];
+  if (p === 'front') return [A[0] + (a - b) * 0.65, A[1] + (a + b) * 0.45 - h * 0.25];
+  if (p === 'left') return [A[0] - (a + b) * 0.92, A[1] + (b - a) * 0.25 - h * 0.35];
+  if (p === 'right') return [A[0] + (a + b) * 0.96, A[1] + (a - b) * 0.25 - h * 0.35];
   return A;
 }
 
@@ -135,8 +149,37 @@ export function linkPath(
   link: LinkDef,
   orient: PhoneOrientation,
 ): string {
-  const A = port(nodes, link.a, link.ap, orient);
-  const B = port(nodes, link.b, link.bp, orient);
-  const C: Pt = [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2 + link.bend * 2];
-  return `M${fmtPt(A[0], A[1])} Q${fmtPt(C[0], C[1])} ${fmtPt(B[0], B[1])}`;
+  const na = nodes[link.a];
+  const nb = nodes[link.b];
+  let A = port(nodes, link.a, link.ap, orient);
+  let B = port(nodes, link.b, link.bp, orient);
+
+  // Clean perimeter-shoulder ports for block-to-block lifecycle transitions so arrows NEVER stab top props, walls, or state pills
+  if (na?.kind === 'block' && nb?.kind === 'block') {
+    const aPos = anchor(nodes, link.a, orient);
+    const bPos = anchor(nodes, link.b, orient);
+    const [aa, ab, ah] = dims(na);
+    const [ba, bb, bh] = dims(nb);
+
+    if (link.kind === 'up' && link.ap === 'top' && link.bp === 'top') {
+      // Exit right-rear shoulder above top face, arrive cleanly at left-rear shoulder above target top face
+      A = [aPos[0] + aa * ISO_U * 0.58, aPos[1] - ah * ISO_U - aa * ISO_U * 0.42 - 14];
+      B = [bPos[0] - bb * ISO_U * 0.58, bPos[1] - bh * ISO_U - bb * ISO_U * 0.42 - 14];
+    } else if (link.kind === 'dn' && link.ap === 'left' && link.bp === 'right') {
+      // Clean lower return rail routed cleanly BELOW the state pills (zero pill occlusion!)
+      A = [aPos[0] - 10, aPos[1] + (aa + ab) * ISO_U * 0.5 + 24];
+      B = [bPos[0] + 10, bPos[1] + (ba + bb) * ISO_U * 0.5 + 24];
+    }
+  }
+
+  // Slight trim so arrowheads stop cleanly outside target perimeter
+  const dx = B[0] - A[0];
+  const dy = B[1] - A[1];
+  const dist = Math.hypot(dx, dy) || 1;
+  const trim = link.kind === 'io' ? 4 : 3;
+  const Bx = B[0] - (dx / dist) * trim;
+  const By = B[1] - (dy / dist) * trim;
+
+  const C: Pt = [(A[0] + Bx) / 2, (A[1] + By) / 2 + link.bend * 1.85];
+  return `M${fmtPt(A[0], A[1])} Q${fmtPt(C[0], C[1])} ${fmtPt(Bx, By)}`;
 }
